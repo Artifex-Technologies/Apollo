@@ -8,9 +8,10 @@ license = "MPL-2.0"
 [dependencies]
 huginn-core = { path = "../core" }
 # the libVLC layer of yggdrasil-player: Huginn plays inside its window with the same code
-yggdrasil-player = { path = "../../player", default-features = false }
-yggdrasil-conf = { path = "../../yggdrasil-conf" }
-yggdrasil-ui = { path = "../../yggdrasil-ui" }
+yggdrasil-player = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "d60dace8ce830a28ce4adf7965671078cb65186d", default-features = false }
+yggdrasil-conf = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "d60dace8ce830a28ce4adf7965671078cb65186d" }
+# Yggdrasil's look and settings, from its public repository (this repository is private), pinned: move the rev to take changes
+yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "d60dace8ce830a28ce4adf7965671078cb65186d" }
 eframe = "0.36.2"
 egui_extras = { version = "0.36.2", features = ["file", "image"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }

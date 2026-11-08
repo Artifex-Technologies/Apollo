@@ -1,0 +1,4 @@
+/target
+/pkgbuild/src
+/pkgbuild/pkg
+*.pkg.tar.zst

@@ -1,0 +1,43 @@
+# Huginn: videos without an account, in Yggdrasil's look. Built from this checkout, on my own machines only: this repository is
+# private and Huginn is not in Labyrinth's public package repository or in Agora (moved out of Yggdrasil on 2026-11-08).
+#   cd pkgbuild && makepkg -si
+pkgname=huginn-git
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+# 1 as in Labyrinth's recipe before the move, so a build from here is an update of what is installed
+epoch=1
+pkgdesc="Huginn: videos without an account, in Yggdrasil's look"
+arch=('x86_64')
+url='https://github.com/Artifex-Technologies/Huginn'
+license=('MPL-2.0')
+depends=('gcc-libs' 'wayland' 'libxkbcommon' 'yt-dlp' 'curl' 'yggdrasil-player>=0.1.0-3')
+optdepends=('ffmpeg: joins a downloaded picture and its sound into one file')
+makedepends=('cargo' 'git')
+provides=('huginn')
+conflicts=('huginn')
+options=('!lto')
+
+_src="$startdir/.."
+
+pkgver() {
+  cd "$_src"
+  printf "0.1.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git log -1 --format=%h)"
+}
+
+build() {
+  cd "$_src"
+  cargo build --release --locked --target-dir "$srcdir/target"
+}
+
+check() {
+  cd "$_src"
+  cargo test --release --locked --target-dir "$srcdir/target"
+}
+
+package() {
+  cd "$_src"
+  install -Dm755 "$srcdir/target/release/huginn" "$pkgdir/usr/bin/huginn"
+  install -Dm644 huginn.desktop "$pkgdir/usr/share/applications/huginn.desktop"
+  install -Dm644 huginn.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/huginn.svg"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/huginn/README.md"
+}
