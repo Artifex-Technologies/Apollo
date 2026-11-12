@@ -274,7 +274,7 @@ impl App {
                     self.details.insert(
                         id,
                         match r {
-                            Ok(d) => Loading::Ready(d),
+                            Ok(d) => Loading::Ready(*d),
                             Err(e) => Loading::Failed(e),
                         },
                     );
@@ -372,7 +372,7 @@ impl App {
         if !self.details.contains_key(&v.id) {
             self.details.insert(v.id.clone(), Loading::Waiting);
             let (x, id, q) = (self.x.clone(), v.id.clone(), self.conf.quality);
-            jobs::spawn(&self.tx, ctx, move || Msg::Details(id.clone(), x.details(&id, q, false).map_err(|e| e.to_string())));
+            jobs::spawn(&self.tx, ctx, move || Msg::Details(id.clone(), x.details(&id, q, false).map(Box::new).map_err(|e| e.to_string())));
         }
         self.go(Page::Video(v.id.clone()));
     }
@@ -416,7 +416,7 @@ impl App {
             if !audio {
                 self.details.insert(v.id.clone(), Loading::Waiting);
             }
-            jobs::spawn(&self.tx, ctx, move || Msg::Details(id.clone(), x.details(&id, q, audio).map_err(|e| e.to_string())));
+            jobs::spawn(&self.tx, ctx, move || Msg::Details(id.clone(), x.details(&id, q, audio).map(Box::new).map_err(|e| e.to_string())));
         }
     }
 
@@ -916,7 +916,7 @@ impl App {
         let tex = self.tex(ui, v.thumbnail.as_deref());
         if self.now.as_ref().is_some_and(|n| n.id() == v.id) {
             let (rect, _) = ui.allocate_exact_size(vec2(w, w * 9.0 / 16.0), Sense::hover());
-            let pal = self.pal.clone();
+            let pal = self.pal;
             let ask = self.now.as_mut().map(|n| n.big(ui, rect, tex.as_ref(), &pal, false)).unwrap_or(watch::Ask::Nothing);
             self.handle(ask, ctx);
             if self.now.as_ref().is_some_and(|n| n.id() == v.id) {
@@ -1166,7 +1166,7 @@ impl eframe::App for App {
         let accent = theme::system_accent();
         theme::apply(&ctx, dark, accent);
         self.pal = theme::palette_for(dark, accent);
-        let pal = self.pal.clone();
+        let pal = self.pal;
         if self.now.as_ref().is_some_and(|n| n.ended()) {
             self.stop_now();
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));

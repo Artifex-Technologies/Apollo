@@ -12,7 +12,8 @@ use huginn_core::model::{valid_video_id, Channel, Details, Video};
 pub enum Msg {
     Image(String, Option<PathBuf>),
     Search(String, Result<Vec<Video>, String>),
-    Details(String, Result<Details, String>),
+    /// Boxed: a video's details are far larger than the other messages.
+    Details(String, Result<Box<Details>, String>),
     Channel(String, Result<(Channel, Vec<Video>), String>),
     /// One subscription's latest videos during a refresh, then (done, total)
     FeedChannel(Channel, Vec<Video>, usize, usize),
