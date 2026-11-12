@@ -30,3 +30,7 @@ Written from the features of NewPipe (GPL-3.0) and OpenTubeX (AGPL-3.0), not fro
 
 Note: YouTube's terms do not allow third-party apps or downloading; like NewPipe, FreeTube and yt-dlp, Huginn is offered for people to
 decide for themselves.
+
+## Version
+
+`VERSION` is Huginn's own version (1.0.0 since 2026-11-11, its first numbered release); its package is `huginn-git` `VERSION-<build number>` (pkgbuild/). How the numbers work and how to make a release: [Labyrinth_OS docs/VERSIONING.md](https://github.com/Artifex-Technologies/Labyrinth_OS/blob/main/docs/VERSIONING.md).
