@@ -45,7 +45,12 @@ pub fn picture(ui: &egui::Ui, rect: Rect, radius: u8, tex: Option<&Tex>, pal: &P
 pub fn gradient_rounded(painter: &egui::Painter, rect: Rect, radius: f32, color_at: impl Fn(egui::Pos2) -> Color32) {
     let mut pts: Vec<egui::Pos2> = vec![];
     let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
-    let corners = [(rect.right() - r, rect.top() + r, -90.0f32), (rect.right() - r, rect.bottom() - r, 0.0), (rect.left() + r, rect.bottom() - r, 90.0), (rect.left() + r, rect.top() + r, 180.0)];
+    let corners = [
+        (rect.right() - r, rect.top() + r, -90.0f32),
+        (rect.right() - r, rect.bottom() - r, 0.0),
+        (rect.left() + r, rect.bottom() - r, 90.0),
+        (rect.left() + r, rect.top() + r, 180.0),
+    ];
     for (cx, cy, start) in corners {
         for k in 0..=8 {
             let a = (start + 90.0 * k as f32 / 8.0).to_radians();
@@ -64,12 +69,23 @@ pub fn gradient_rounded(painter: &egui::Painter, rect: Rect, radius: f32, color_
 }
 
 /// Text in at most `rows` lines of `width`, cut with an ellipsis.
-pub fn wrapped(ui: &egui::Ui, text: &str, size: f32, width: f32, rows: usize, color: Color32, strong: bool) -> std::sync::Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::single_section(text.to_string(), egui::TextFormat {
-        font_id: if strong { FontId::new(size, egui::FontFamily::Proportional) } else { FontId::proportional(size) },
-        color,
-        ..Default::default()
-    });
+pub fn wrapped(
+    ui: &egui::Ui,
+    text: &str,
+    size: f32,
+    width: f32,
+    rows: usize,
+    color: Color32,
+    strong: bool,
+) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::single_section(
+        text.to_string(),
+        egui::TextFormat {
+            font_id: if strong { FontId::new(size, egui::FontFamily::Proportional) } else { FontId::proportional(size) },
+            color,
+            ..Default::default()
+        },
+    );
     job.wrap = egui::text::TextWrapping { max_width: width, max_rows: rows, break_anywhere: false, overflow_character: Some('…') };
     ui.fonts_mut(|f| f.layout_job(job))
 }
@@ -127,7 +143,11 @@ pub fn video_card(ui: &mut egui::Ui, pal: &Palette, v: &Video, tex: Option<&Tex>
         let font = FontId::proportional(12.0);
         let w = ui.fonts_mut(|f| f.layout_no_wrap(d.clone(), font.clone(), Color32::WHITE).size().x) + 12.0;
         let badge = Rect::from_min_size(pic.right_bottom() - vec2(w + 8.0, 26.0), vec2(w, 20.0));
-        ui.painter().rect_filled(badge, CornerRadius::same(5), if v.live { Color32::from_rgb(200, 30, 40) } else { Color32::from_black_alpha(190) });
+        ui.painter().rect_filled(
+            badge,
+            CornerRadius::same(5),
+            if v.live { Color32::from_rgb(200, 30, 40) } else { Color32::from_black_alpha(190) },
+        );
         ui.painter().text(badge.center(), Align2::CENTER_CENTER, d, font, Color32::WHITE);
     }
     let title = wrapped(ui, &v.title, 14.5, width - 4.0, 2, pal.text, true);
@@ -151,7 +171,13 @@ pub fn video_card(ui: &mut egui::Ui, pal: &Palette, v: &Video, tex: Option<&Tex>
         x = r.right();
     }
     let rest = byline(v, false);
-    let rest = if channel_rect.is_some() && !rest.is_empty() { format!(" · {rest}") } else if channel_rect.is_some() { String::new() } else { byline(v, with_channel) };
+    let rest = if channel_rect.is_some() && !rest.is_empty() {
+        format!(" · {rest}")
+    } else if channel_rect.is_some() {
+        String::new()
+    } else {
+        byline(v, with_channel)
+    };
     if !rest.is_empty() {
         let by = wrapped(ui, &rest, 12.0, (width - 4.0 - (x - at.x)).max(20.0), 1, pal.dim, false);
         ui.painter().galley(pos2(x, at.y), by, pal.dim);

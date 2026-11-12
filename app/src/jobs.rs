@@ -26,7 +26,17 @@ pub enum Msg {
 pub fn picture_host_ok(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else { return false };
     let host = rest.split('/').next().unwrap_or("");
-    matches!(host, "i.ytimg.com" | "i1.ytimg.com" | "i2.ytimg.com" | "i3.ytimg.com" | "i4.ytimg.com" | "i9.ytimg.com" | "yt3.ggpht.com" | "yt3.googleusercontent.com")
+    matches!(
+        host,
+        "i.ytimg.com"
+            | "i1.ytimg.com"
+            | "i2.ytimg.com"
+            | "i3.ytimg.com"
+            | "i4.ytimg.com"
+            | "i9.ytimg.com"
+            | "yt3.ggpht.com"
+            | "yt3.googleusercontent.com"
+    )
 }
 
 pub fn cache_dir() -> PathBuf {
@@ -44,7 +54,13 @@ pub fn fetch_picture(url: &str) -> Option<PathBuf> {
     }
     let dir = cache_dir().join("img");
     let _ = std::fs::create_dir_all(&dir);
-    let ext = if url.contains(".webp") { "webp" } else if url.contains(".png") { "png" } else { "jpg" };
+    let ext = if url.contains(".webp") {
+        "webp"
+    } else if url.contains(".png") {
+        "png"
+    } else {
+        "jpg"
+    };
     let path = dir.join(format!("{h:016x}.{ext}"));
     if path.is_file() {
         return Some(path);
@@ -127,7 +143,13 @@ pub fn sources(s: &huginn_core::model::Streams) -> (Option<String>, Option<Strin
         let url = url.as_ref()?;
         let length = size.or_else(|| relay::param(url, "clen").and_then(|c| c.parse().ok())).unwrap_or(0);
         let mime = relay::param(url, "mime").unwrap_or("");
-        Some(format.as_deref().zip(s.page.as_deref()).and_then(|(f, p)| relay::ytdlp_source(f, length, mime, p)).unwrap_or_else(|| url.clone()))
+        Some(
+            format
+                .as_deref()
+                .zip(s.page.as_deref())
+                .and_then(|(f, p)| relay::ytdlp_source(f, length, mime, p))
+                .unwrap_or_else(|| url.clone()),
+        )
     };
     (one(&s.video, &s.video_format, s.video_size), one(&s.audio, &s.audio_format, s.audio_size))
 }
@@ -202,7 +224,9 @@ pub fn download(v: &Video, audio_only: bool, height: u32, folder: &Path, ctx: &e
             // "[download]  42.1% of 120.00MiB at ..." per line; a picture and its sound are two downloads, then a merge
             let (mut part, mut last) = (0, 0.0f32);
             for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
-                if let Some(p) = line.strip_prefix("[download]").and_then(|r| r.trim().split('%').next()).and_then(|n| n.trim().parse::<f32>().ok()) {
+                if let Some(p) =
+                    line.strip_prefix("[download]").and_then(|r| r.trim().split('%').next()).and_then(|n| n.trim().parse::<f32>().ok())
+                {
                     if p < last - 50.0 {
                         part += 1;
                     }
@@ -223,7 +247,17 @@ pub fn download(v: &Video, audio_only: bool, height: u32, folder: &Path, ctx: &e
             j.progress = 1.0;
             j.state = DlState::Done;
         } else {
-            j.state = DlState::Failed(err.lines().rev().find(|l| l.contains("ERROR")).unwrap_or("the download stopped").trim_start_matches("ERROR:").trim().chars().take(200).collect());
+            j.state = DlState::Failed(
+                err.lines()
+                    .rev()
+                    .find(|l| l.contains("ERROR"))
+                    .unwrap_or("the download stopped")
+                    .trim_start_matches("ERROR:")
+                    .trim()
+                    .chars()
+                    .take(200)
+                    .collect(),
+            );
         }
         ctx.request_repaint();
     });

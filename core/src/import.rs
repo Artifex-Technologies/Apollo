@@ -20,7 +20,12 @@ pub fn subscriptions(text: &str) -> Vec<Channel> {
     let mut push = |id: Option<String>, name: &str, avatar: Option<&str>| {
         if let Some(id) = id {
             if !out.iter().any(|c| c.id == id) {
-                out.push(Channel { id, name: name.trim().to_string(), avatar: avatar.filter(|a| a.starts_with("https://")).map(str::to_string), followers: None });
+                out.push(Channel {
+                    id,
+                    name: name.trim().to_string(),
+                    avatar: avatar.filter(|a| a.starts_with("https://")).map(str::to_string),
+                    followers: None,
+                });
             }
         }
     };
@@ -29,7 +34,11 @@ pub fn subscriptions(text: &str) -> Vec<Channel> {
         // NewPipe: {"subscriptions":[{"service_id":0,"url":"https://www.youtube.com/channel/UC...","name":"..."}]}
         for s in v.get("subscriptions").and_then(Value::as_array).into_iter().flatten() {
             if s.get("service_id").and_then(Value::as_u64).unwrap_or(0) == 0 {
-                push(s.get("url").and_then(Value::as_str).and_then(channel_id_in), s.get("name").and_then(Value::as_str).unwrap_or(""), None);
+                push(
+                    s.get("url").and_then(Value::as_str).and_then(channel_id_in),
+                    s.get("name").and_then(Value::as_str).unwrap_or(""),
+                    None,
+                );
             }
         }
         return out;
@@ -39,7 +48,11 @@ pub fn subscriptions(text: &str) -> Vec<Channel> {
         for line in t.lines() {
             let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
             for s in v.get("subscriptions").and_then(Value::as_array).into_iter().flatten() {
-                push(s.get("id").and_then(Value::as_str).and_then(channel_id_in), s.get("name").and_then(Value::as_str).unwrap_or(""), s.get("thumbnail").and_then(Value::as_str));
+                push(
+                    s.get("id").and_then(Value::as_str).and_then(channel_id_in),
+                    s.get("name").and_then(Value::as_str).unwrap_or(""),
+                    s.get("thumbnail").and_then(Value::as_str),
+                );
             }
         }
         return out;
@@ -55,8 +68,12 @@ pub fn subscriptions(text: &str) -> Vec<Channel> {
 
 /// NewPipe's own export format, so subscriptions can go back to the phone.
 pub fn to_newpipe(subs: &[Channel]) -> String {
-    let list: Vec<Value> = subs.iter().map(|c| serde_json::json!({"service_id": 0, "url": format!("https://www.youtube.com/channel/{}", c.id), "name": c.name})).collect();
-    serde_json::to_string_pretty(&serde_json::json!({"app_version": "0.27.0", "app_version_int": 1000, "subscriptions": list})).unwrap_or_default()
+    let list: Vec<Value> = subs
+        .iter()
+        .map(|c| serde_json::json!({"service_id": 0, "url": format!("https://www.youtube.com/channel/{}", c.id), "name": c.name}))
+        .collect();
+    serde_json::to_string_pretty(&serde_json::json!({"app_version": "0.27.0", "app_version_int": 1000, "subscriptions": list}))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -67,11 +84,13 @@ mod tests {
 
     #[test]
     fn newpipe() {
-        let t = format!(r#"{{"app_version":"0.27.2","app_version_int":1001,"subscriptions":[
+        let t = format!(
+            r#"{{"app_version":"0.27.2","app_version_int":1001,"subscriptions":[
             {{"service_id":0,"url":"https://www.youtube.com/channel/{ID}","name":"Techquickie"}},
             {{"service_id":1,"url":"https://soundcloud.com/x","name":"SoundCloud one"}},
             {{"service_id":0,"url":"https://www.youtube.com/channel/{ID}","name":"twice"}},
-            {{"service_id":0,"url":"https://evil.example/--exec","name":"bad"}}]}}"#);
+            {{"service_id":0,"url":"https://evil.example/--exec","name":"bad"}}]}}"#
+        );
         let s = subscriptions(&t);
         assert_eq!(s.len(), 1);
         assert_eq!((s[0].id.as_str(), s[0].name.as_str()), (ID, "Techquickie"));

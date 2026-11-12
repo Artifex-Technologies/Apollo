@@ -59,16 +59,28 @@ pub fn icon(p: &egui::Painter, c: egui::Pos2, size: f32, icon: Icon, ink: Color3
             p.rect_filled(Rect::from_center_size(c + vec2(s * 0.45, 0.0), vec2(s * 0.5, s * 2.0)), 1.5, ink);
         }
         Icon::Volume | Icon::Muted => {
-            let body = vec![c + vec2(-s, -s * 0.4), c + vec2(-s * 0.4, -s * 0.4), c + vec2(s * 0.2, -s), c + vec2(s * 0.2, s), c + vec2(-s * 0.4, s * 0.4), c + vec2(-s, s * 0.4)];
+            let body = vec![
+                c + vec2(-s, -s * 0.4),
+                c + vec2(-s * 0.4, -s * 0.4),
+                c + vec2(s * 0.2, -s),
+                c + vec2(s * 0.2, s),
+                c + vec2(-s * 0.4, s * 0.4),
+                c + vec2(-s, s * 0.4),
+            ];
             p.add(egui::Shape::convex_polygon(body, ink, Stroke::NONE));
             if icon == Icon::Muted {
                 p.line_segment([c + vec2(s * 0.5, -s * 0.45), c + vec2(s * 1.15, s * 0.45)], line);
                 p.line_segment([c + vec2(s * 1.15, -s * 0.45), c + vec2(s * 0.5, s * 0.45)], line);
             } else {
-                p.add(egui::Shape::Path(egui::epaint::PathShape::line((0..=8).map(|k| {
-                    let a = -0.8 + 1.6 * k as f32 / 8.0;
-                    c + vec2(s * 0.35 + a.cos() * s * 0.75, a.sin() * s * 0.75)
-                }).collect(), line)));
+                p.add(egui::Shape::Path(egui::epaint::PathShape::line(
+                    (0..=8)
+                        .map(|k| {
+                            let a = -0.8 + 1.6 * k as f32 / 8.0;
+                            c + vec2(s * 0.35 + a.cos() * s * 0.75, a.sin() * s * 0.75)
+                        })
+                        .collect(),
+                    line,
+                )));
             }
         }
         Icon::FullScreen => {
@@ -109,25 +121,50 @@ pub fn icon(p: &egui::Painter, c: egui::Pos2, size: f32, icon: Icon, ink: Color3
 
 fn stamp(ms: i64) -> String {
     let s = (ms.max(0) / 1000) as u64;
-    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
 }
 
 impl Now {
     /// Starts playing (the picture and its sound, or the sound only) from `start` seconds.
-    pub fn start(details: Details, audio_only: bool, start: Option<f64>, volume: i32, muted: bool, ctx: &egui::Context) -> Result<Now, String> {
+    pub fn start(
+        details: Details,
+        audio_only: bool,
+        start: Option<f64>,
+        volume: i32,
+        muted: bool,
+        ctx: &egui::Context,
+    ) -> Result<Now, String> {
         let s = &details.streams;
         let (v, a) = crate::jobs::sources(s);
-        let (main, extra) = if audio_only { (a.clone().or_else(|| v.clone()), None) } else { (v.clone().or_else(|| a.clone()), a.clone().filter(|_| v.is_some())) };
+        let (main, extra) = if audio_only {
+            (a.clone().or_else(|| v.clone()), None)
+        } else {
+            (v.clone().or_else(|| a.clone()), a.clone().filter(|_| v.is_some()))
+        };
         let main = main.ok_or("no stream to play")?;
         let c = ctx.clone();
-        let vlc = Player::open_stream_with(&main, extra.as_deref(), start, s.user_agent.as_deref(), s.referer.as_deref(), Box::new(move || c.request_repaint()))?;
+        let vlc = Player::open_stream_with(
+            &main,
+            extra.as_deref(),
+            start,
+            s.user_agent.as_deref(),
+            s.referer.as_deref(),
+            Box::new(move || c.request_repaint()),
+        )?;
         vlc.play();
         vlc.set_volume(if muted { 0 } else { volume });
         // the screen stays awake while it plays (logind's idle lock, which yggdrasil-idle honours)
         let inhibit = std::process::Command::new("systemd-inhibit")
             .args(["--what=idle", "--who=Huginn", "--why=Playing a video", "--mode=block", "sleep", "infinity"])
-            .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
-            .spawn().ok();
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .ok();
         Ok(Now { details, audio_only, vlc, tex: None, volume, muted, drag: None, inhibit, last_motion: std::time::Instant::now() })
     }
 
@@ -234,8 +271,16 @@ impl Now {
         let bar = Rect::from_min_max(pos2(band.left() + 16.0, band.top() + 14.0), pos2(band.right() - 16.0, band.top() + 22.0));
         let bresp = ui.interact(bar.expand2(vec2(0.0, 6.0)), ui.id().with("huginn-seek"), Sense::click_and_drag());
         let frac = self.drag.unwrap_or(if len > 0 { t as f32 / len as f32 } else { 0.0 });
-        ui.painter().rect_filled(Rect::from_min_max(pos2(bar.left(), bar.center().y - 2.0), pos2(bar.right(), bar.center().y + 2.0)), CornerRadius::same(2), Color32::from_white_alpha(70));
-        ui.painter().rect_filled(Rect::from_min_max(pos2(bar.left(), bar.center().y - 2.0), pos2(bar.left() + bar.width() * frac, bar.center().y + 2.0)), CornerRadius::same(2), pal.accent);
+        ui.painter().rect_filled(
+            Rect::from_min_max(pos2(bar.left(), bar.center().y - 2.0), pos2(bar.right(), bar.center().y + 2.0)),
+            CornerRadius::same(2),
+            Color32::from_white_alpha(70),
+        );
+        ui.painter().rect_filled(
+            Rect::from_min_max(pos2(bar.left(), bar.center().y - 2.0), pos2(bar.left() + bar.width() * frac, bar.center().y + 2.0)),
+            CornerRadius::same(2),
+            pal.accent,
+        );
         if bresp.hovered() || self.drag.is_some() {
             ui.painter().circle_filled(pos2(bar.left() + bar.width() * frac, bar.center().y), 6.0, pal.accent);
         }
@@ -246,7 +291,9 @@ impl Now {
             }
         }
         if (bresp.drag_stopped() || bresp.clicked()) && len > 0 {
-            if let Some(f) = self.drag.take().or_else(|| bresp.interact_pointer_pos().map(|p| ((p.x - bar.left()) / bar.width()).clamp(0.0, 1.0))) {
+            if let Some(f) =
+                self.drag.take().or_else(|| bresp.interact_pointer_pos().map(|p| ((p.x - bar.left()) / bar.width()).clamp(0.0, 1.0)))
+            {
                 self.vlc.set_time((f as f64 * len as f64) as i64);
             }
         }
@@ -262,12 +309,28 @@ impl Now {
             icon(ui.painter(), r.center(), 30.0, which, Color32::WHITE);
             resp.clicked()
         };
-        if button(ui, band.left() + 30.0, if self.playing() { Icon::Pause } else { Icon::Play }, if self.playing() { "Pause (Space)" } else { "Play (Space)" }) {
+        if button(
+            ui,
+            band.left() + 30.0,
+            if self.playing() { Icon::Pause } else { Icon::Play },
+            if self.playing() { "Pause (Space)" } else { "Play (Space)" },
+        ) {
             self.toggle();
         }
-        ui.painter().text(pos2(band.left() + 56.0, y), Align2::LEFT_CENTER, format!("{} / {}", stamp(t), stamp(len)), FontId::monospace(12.5), Color32::from_white_alpha(230));
+        ui.painter().text(
+            pos2(band.left() + 56.0, y),
+            Align2::LEFT_CENTER,
+            format!("{} / {}", stamp(t), stamp(len)),
+            FontId::monospace(12.5),
+            Color32::from_white_alpha(230),
+        );
         let r = band.right();
-        if button(ui, r - 30.0, if full { Icon::Windowed } else { Icon::FullScreen }, if full { "Leave full screen (Esc)" } else { "Full screen (F)" }) {
+        if button(
+            ui,
+            r - 30.0,
+            if full { Icon::Windowed } else { Icon::FullScreen },
+            if full { "Leave full screen (Esc)" } else { "Full screen (F)" },
+        ) {
             ask = Ask::FullScreen;
         }
         if button(ui, r - 66.0, Icon::PopOut, "In its own window (yggdrasil-player), from here") {
@@ -276,7 +339,12 @@ impl Now {
         if !full && button(ui, r - 102.0, Icon::Minimize, "Small player in the corner: keep browsing") {
             ask = Ask::Minimize;
         }
-        if button(ui, r - if full { 102.0 } else { 138.0 }, if self.muted { Icon::Muted } else { Icon::Volume }, if self.muted { "Sound on (M)" } else { "Mute (M)" }) {
+        if button(
+            ui,
+            r - if full { 102.0 } else { 138.0 },
+            if self.muted { Icon::Muted } else { Icon::Volume },
+            if self.muted { "Sound on (M)" } else { "Mute (M)" },
+        ) {
             let m = !self.muted;
             self.set_muted(m);
         }
@@ -311,7 +379,11 @@ impl Now {
                 let (t, len) = (self.vlc.time().max(0), self.vlc.length().max(0));
                 if len > 0 {
                     let f = t as f32 / len as f32;
-                    ui.painter().rect_filled(Rect::from_min_max(pic.left_bottom() - vec2(0.0, 3.0), pos2(pic.left() + pic.width() * f, pic.bottom())), CornerRadius::ZERO, pal.accent);
+                    ui.painter().rect_filled(
+                        Rect::from_min_max(pic.left_bottom() - vec2(0.0, 3.0), pos2(pic.left() + pic.width() * f, pic.bottom())),
+                        CornerRadius::ZERO,
+                        pal.accent,
+                    );
                 }
                 let row = Rect::from_min_max(pos2(rect.left(), pic.bottom()), rect.right_bottom());
                 let title = crate::widgets::wrapped(ui, &self.details.video.title, 13.0, w - 110.0, 1, pal.text, true);

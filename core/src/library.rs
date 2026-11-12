@@ -56,7 +56,8 @@ fn save<T: Serialize>(p: &Path, v: &T) -> Result<(), Error> {
         std::fs::create_dir_all(d).map_err(|e| Error::Failed(e.to_string()))?;
     }
     let tmp = p.with_extension(format!("tmp{}", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_vec_pretty(v).map_err(|e| Error::Failed(e.to_string()))?).map_err(|e| Error::Failed(e.to_string()))?;
+    std::fs::write(&tmp, serde_json::to_vec_pretty(v).map_err(|e| Error::Failed(e.to_string()))?)
+        .map_err(|e| Error::Failed(e.to_string()))?;
     std::fs::rename(&tmp, p).map_err(|e| Error::Failed(e.to_string()))
 }
 
@@ -209,7 +210,10 @@ mod tests {
             if id == "UCgonegonegonegonegone00" {
                 return Err(Error::Failed("gone".into()));
             }
-            Ok((Channel { id: id.into(), name: "Fresh name".into(), ..Default::default() }, vec![vid("aaaaaaaaaa1", id), vid("aaaaaaaaaa2", id)]))
+            Ok((
+                Channel { id: id.into(), name: "Fresh name".into(), ..Default::default() },
+                vec![vid("aaaaaaaaaa1", id), vid("aaaaaaaaaa2", id)],
+            ))
         }
         fn details(&self, _: &str, _: u32, _: bool) -> Result<Details, Error> {
             Err(Error::Failed("no".into()))

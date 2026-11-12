@@ -23,7 +23,13 @@ impl Default for YtDlp {
 
 impl YtDlp {
     pub fn available(&self) -> bool {
-        Command::new(&self.program).arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+        Command::new(&self.program)
+            .arg("--version")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
     }
 
     fn json(&self, args: &[&str]) -> Result<Value, Error> {
@@ -122,7 +128,8 @@ fn u(v: &Value, k: &str) -> Option<u64> {
 /// The best thumbnail of an entry (the widest), or the standard one for its id.
 fn thumbnail(v: &Value, id: &str) -> Option<String> {
     let best = v.get("thumbnails").and_then(Value::as_array).and_then(|t| {
-        t.iter().filter(|x| x.get("url").and_then(Value::as_str).is_some_and(|u| u.starts_with("https://")))
+        t.iter()
+            .filter(|x| x.get("url").and_then(Value::as_str).is_some_and(|u| u.starts_with("https://")))
             .max_by_key(|x| u(x, "width").unwrap_or(0))
             .and_then(|x| x.get("url").and_then(Value::as_str).map(str::to_string))
     });
@@ -136,7 +143,14 @@ pub fn parse_video(e: &Value) -> Option<Video> {
     }
     Some(Video {
         title: s(e, "title"),
-        channel: { let c = s(e, "channel"); if c.is_empty() { s(e, "uploader") } else { c } },
+        channel: {
+            let c = s(e, "channel");
+            if c.is_empty() {
+                s(e, "uploader")
+            } else {
+                c
+            }
+        },
         channel_id: s(e, "channel_id"),
         duration: u(e, "duration"),
         views: u(e, "view_count"),
@@ -154,10 +168,19 @@ pub fn parse_list(v: &Value) -> Vec<Video> {
 pub fn parse_channel(v: &Value, id: &str) -> (Channel, Vec<Video>) {
     // the avatar is the square picture among the channel's thumbnails
     let avatar = v.get("thumbnails").and_then(Value::as_array).and_then(|t| {
-        t.iter().filter(|x| u(x, "width").is_some() && u(x, "width") == u(x, "height")).max_by_key(|x| u(x, "width").unwrap_or(0))
+        t.iter()
+            .filter(|x| u(x, "width").is_some() && u(x, "width") == u(x, "height"))
+            .max_by_key(|x| u(x, "width").unwrap_or(0))
             .and_then(|x| x.get("url").and_then(Value::as_str).map(str::to_string))
     });
-    let name = { let c = s(v, "channel"); if c.is_empty() { s(v, "uploader") } else { c } };
+    let name = {
+        let c = s(v, "channel");
+        if c.is_empty() {
+            s(v, "uploader")
+        } else {
+            c
+        }
+    };
     let mut videos = parse_list(v);
     for vid in &mut videos {
         if vid.channel.is_empty() {
@@ -174,7 +197,13 @@ pub fn parse_details(v: &Value) -> Details {
     let video = parse_video(v).unwrap_or_default();
     let mut streams = Streams::default();
     // the headers the streams were issued with (the same for the picture and the sound)
-    let header = |f: &Value, k: &str| f.get("http_headers").and_then(|h| h.get(k)).and_then(Value::as_str).filter(|x| !x.is_empty() && !x.contains(['\n', '\r'])).map(str::to_string);
+    let header = |f: &Value, k: &str| {
+        f.get("http_headers")
+            .and_then(|h| h.get(k))
+            .and_then(Value::as_str)
+            .filter(|x| !x.is_empty() && !x.contains(['\n', '\r']))
+            .map(str::to_string)
+    };
     let first = v.get("requested_formats").and_then(Value::as_array).and_then(|a| a.first()).unwrap_or(v);
     streams.user_agent = header(first, "User-Agent");
     streams.referer = header(first, "Referer");
@@ -204,10 +233,21 @@ pub fn parse_details(v: &Value) -> Details {
             (streams.video_format, streams.video_size) = (id(v), size(v));
         }
     }
-    let chapters = v.get("chapters").and_then(Value::as_array).map(|c| {
-        c.iter().map(|x| Chapter { start: x.get("start_time").and_then(Value::as_f64).unwrap_or(0.0), title: s(x, "title") }).collect()
-    }).unwrap_or_default();
-    Details { video, description: s(v, "description"), likes: u(v, "like_count"), followers: u(v, "channel_follower_count"), chapters, streams }
+    let chapters = v
+        .get("chapters")
+        .and_then(Value::as_array)
+        .map(|c| {
+            c.iter().map(|x| Chapter { start: x.get("start_time").and_then(Value::as_f64).unwrap_or(0.0), title: s(x, "title") }).collect()
+        })
+        .unwrap_or_default();
+    Details {
+        video,
+        description: s(v, "description"),
+        likes: u(v, "like_count"),
+        followers: u(v, "channel_follower_count"),
+        chapters,
+        streams,
+    }
 }
 
 #[cfg(test)]
@@ -235,7 +275,10 @@ mod tests {
             "requested_formats":[{"format_id":"137","vcodec":"avc1.640028","acodec":"none","height":1080,"url":"https://v","http_headers":{"User-Agent":"Mozilla/5.0 (TV)","Accept":"*/*"}},
                                  {"format_id":"140","vcodec":"none","acodec":"mp4a.40.2","url":"https://a"}]}"#).unwrap();
         let d = parse_details(&v);
-        assert_eq!((d.streams.video.as_deref(), d.streams.audio.as_deref(), d.streams.height), (Some("https://v"), Some("https://a"), Some(1080)));
+        assert_eq!(
+            (d.streams.video.as_deref(), d.streams.audio.as_deref(), d.streams.height),
+            (Some("https://v"), Some("https://a"), Some(1080))
+        );
         assert_eq!((d.streams.user_agent.as_deref(), d.streams.referer.as_deref()), (Some("Mozilla/5.0 (TV)"), None));
         assert_eq!((d.streams.video_format.as_deref(), d.streams.audio_format.as_deref()), (Some("137"), Some("140")));
         assert_eq!(d.chapters[1].title, "Part two");
@@ -252,9 +295,12 @@ mod tests {
 
     #[test]
     fn channel_listing_fills_the_channel_in() {
-        let v: Value = serde_json::from_str(r#"{"channel":"Techquickie","channel_follower_count":4300000,
+        let v: Value = serde_json::from_str(
+            r#"{"channel":"Techquickie","channel_follower_count":4300000,
             "thumbnails":[{"url":"https://banner","width":1060,"height":175},{"url":"https://avatar","width":900,"height":900}],
-            "entries":[{"id":"Nm8iwVQ9O-A","title":"Why Is Your Monitor Set to 59.94 Hz?","duration":483}]}"#).unwrap();
+            "entries":[{"id":"Nm8iwVQ9O-A","title":"Why Is Your Monitor Set to 59.94 Hz?","duration":483}]}"#,
+        )
+        .unwrap();
         let (c, vids) = parse_channel(&v, "UC0vBXGSyV14uvJ4hECDOl0Q");
         assert_eq!((c.name.as_str(), c.avatar.as_deref(), c.followers), ("Techquickie", Some("https://avatar"), Some(4300000)));
         assert_eq!((vids[0].channel.as_str(), vids[0].channel_id.as_str()), ("Techquickie", "UC0vBXGSyV14uvJ4hECDOl0Q"));

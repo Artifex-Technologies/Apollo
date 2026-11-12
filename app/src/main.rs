@@ -19,9 +19,9 @@ use huginn_core::model::{count_text, Channel, Details, Video};
 use huginn_core::ytdlp::YtDlp;
 use huginn_core::{import, Extractor};
 use jobs::{DlState, Download, Msg, Pictures};
+use theme::Palette;
 use widgets::{columns, texture, video_card, CardClick, Tex};
 use yggdrasil_ui::{chrome, theme};
-use theme::Palette;
 
 #[derive(Clone, PartialEq, Debug)]
 enum Page {
@@ -60,7 +60,9 @@ impl Conf {
         let mut c = Conf::default();
         for line in t.lines() {
             match line.split('#').next().unwrap_or("").split_once('=').map(|(k, v)| (k.trim(), v.trim())) {
-                Some(("quality", v)) => c.quality = v.parse().ok().filter(|q| [360, 480, 720, 1080, 1440, 2160].contains(q)).unwrap_or(c.quality),
+                Some(("quality", v)) => {
+                    c.quality = v.parse().ok().filter(|q| [360, 480, 720, 1080, 1440, 2160].contains(q)).unwrap_or(c.quality)
+                }
                 Some(("per_channel", v)) => c.per_channel = v.parse().ok().filter(|n| (5..=60).contains(n)).unwrap_or(c.per_channel),
                 Some(("folder", v)) if !v.is_empty() => {
                     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
@@ -78,9 +80,13 @@ impl Conf {
 
     fn save(&self) {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        let folder = self.folder.strip_prefix(&home).map(|r| format!("~/{}", r.display())).unwrap_or_else(|_| self.folder.display().to_string());
+        let folder =
+            self.folder.strip_prefix(&home).map(|r| format!("~/{}", r.display())).unwrap_or_else(|_| self.folder.display().to_string());
         let _ = std::fs::create_dir_all(Self::path().parent().unwrap_or(&home));
-        let _ = std::fs::write(Self::path(), format!("# Huginn (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel));
+        let _ = std::fs::write(
+            Self::path(),
+            format!("# Huginn (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel),
+        );
     }
 }
 
@@ -129,7 +135,9 @@ struct App {
 /// The video id in a YouTube link (`watch?v=`, `youtu.be/`, `/shorts/`, `/live/`), or None.
 fn video_id_in(link: &str) -> Option<String> {
     let l = link.trim();
-    let rest = l.split_once("watch?v=").map(|(_, r)| r)
+    let rest = l
+        .split_once("watch?v=")
+        .map(|(_, r)| r)
         .or_else(|| l.split_once("youtu.be/").map(|(_, r)| r))
         .or_else(|| l.split_once("/shorts/").map(|(_, r)| r))
         .or_else(|| l.split_once("/live/").map(|(_, r)| r))?;
@@ -263,10 +271,13 @@ impl App {
                         }
                         let _ = pid;
                     }
-                    self.details.insert(id, match r {
-                        Ok(d) => Loading::Ready(d),
-                        Err(e) => Loading::Failed(e),
-                    });
+                    self.details.insert(
+                        id,
+                        match r {
+                            Ok(d) => Loading::Ready(d),
+                            Err(e) => Loading::Failed(e),
+                        },
+                    );
                 }
                 Msg::Channel(id, r) => {
                     if let Ok((c, _)) = &r {
@@ -274,10 +285,13 @@ impl App {
                             self.lib.subscribe(c.clone());
                         }
                     }
-                    self.channels.insert(id, match r {
-                        Ok(x) => Loading::Ready(x),
-                        Err(e) => Loading::Failed(e),
-                    });
+                    self.channels.insert(
+                        id,
+                        match r {
+                            Ok(x) => Loading::Ready(x),
+                            Err(e) => Loading::Failed(e),
+                        },
+                    );
                 }
                 Msg::FeedChannel(c, vids, done, total) => {
                     self.lib.merge_channel(&c, vids, huginn_core::library::now());
@@ -321,29 +335,31 @@ impl App {
             let next = Arc::new(Mutex::new(0usize));
             let done = Arc::new(Mutex::new(0usize));
             let subs = Arc::new(subs);
-            let workers: Vec<_> = (0..4).map(|_| {
-                let (x, tx, ctx, next, done, subs) = (x.clone(), tx.clone(), ctx.clone(), next.clone(), done.clone(), subs.clone());
-                std::thread::spawn(move || loop {
-                    let i = {
-                        let mut n = next.lock().unwrap();
-                        let i = *n;
-                        *n += 1;
-                        i
-                    };
-                    let Some(c) = subs.get(i) else { break };
-                    let r = x.channel(&c.id, per);
-                    let d = {
-                        let mut d = done.lock().unwrap();
-                        *d += 1;
-                        *d
-                    };
-                    let _ = tx.send(match r {
-                        Ok((ch, vids)) => Msg::FeedChannel(ch, vids, d, subs.len()),
-                        Err(e) => Msg::FeedFailed(format!("{}: {e}", c.name), d, subs.len()),
-                    });
-                    ctx.request_repaint();
+            let workers: Vec<_> = (0..4)
+                .map(|_| {
+                    let (x, tx, ctx, next, done, subs) = (x.clone(), tx.clone(), ctx.clone(), next.clone(), done.clone(), subs.clone());
+                    std::thread::spawn(move || loop {
+                        let i = {
+                            let mut n = next.lock().unwrap();
+                            let i = *n;
+                            *n += 1;
+                            i
+                        };
+                        let Some(c) = subs.get(i) else { break };
+                        let r = x.channel(&c.id, per);
+                        let d = {
+                            let mut d = done.lock().unwrap();
+                            *d += 1;
+                            *d
+                        };
+                        let _ = tx.send(match r {
+                            Ok((ch, vids)) => Msg::FeedChannel(ch, vids, d, subs.len()),
+                            Err(e) => Msg::FeedFailed(format!("{}: {e}", c.name), d, subs.len()),
+                        });
+                        ctx.request_repaint();
+                    })
                 })
-            }).collect();
+                .collect();
             for w in workers {
                 let _ = w.join();
             }
@@ -486,7 +502,16 @@ impl App {
             return;
         }
         let on_page = self.full || matches!(&self.page, Page::Video(id) if self.now.as_ref().is_some_and(|n| n.id() == id));
-        let (space, left, right, m, f, esc) = ctx.input(|i| (i.key_pressed(egui::Key::Space), i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight), i.key_pressed(egui::Key::M), i.key_pressed(egui::Key::F), i.key_pressed(egui::Key::Escape)));
+        let (space, left, right, m, f, esc) = ctx.input(|i| {
+            (
+                i.key_pressed(egui::Key::Space),
+                i.key_pressed(egui::Key::ArrowLeft),
+                i.key_pressed(egui::Key::ArrowRight),
+                i.key_pressed(egui::Key::M),
+                i.key_pressed(egui::Key::F),
+                i.key_pressed(egui::Key::Escape),
+            )
+        });
         let Some(n) = self.now.as_mut() else { return };
         if space {
             n.toggle();
@@ -539,7 +564,11 @@ impl App {
                 let subs = import::subscriptions(&t);
                 let new = subs.into_iter().filter(|c| self.lib.subscribe(c.clone())).count();
                 let _ = self.lib.save();
-                self.note = if new == 0 { format!("No new channels in {}", path.display()) } else { format!("{new} channels added; getting their videos…") };
+                self.note = if new == 0 {
+                    format!("No new channels in {}", path.display())
+                } else {
+                    format!("{new} channels added; getting their videos…")
+                };
                 if new > 0 {
                     self.refresh(ctx);
                 }
@@ -607,12 +636,24 @@ impl App {
         let title = widgets::wrapped(ui, &v.title, 30.0, (w * 0.55).max(320.0), 3, Color32::WHITE, true);
         let th = title.size().y;
         ui.painter().galley(rect.left_top() + vec2(28.0, 56.0), title, Color32::WHITE);
-        ui.painter().text(rect.left_top() + vec2(28.0, 70.0 + th), Align2::LEFT_CENTER, widgets::byline(v, true), FontId::proportional(14.0), Color32::from_white_alpha(220));
+        ui.painter().text(
+            rect.left_top() + vec2(28.0, 70.0 + th),
+            Align2::LEFT_CENTER,
+            widgets::byline(v, true),
+            FontId::proportional(14.0),
+            Color32::from_white_alpha(220),
+        );
         // the play button on the card
         let play = Rect::from_min_size(rect.left_bottom() + vec2(28.0, -64.0), vec2(120.0, 40.0));
         let hov = ui.rect_contains_pointer(play);
         ui.painter().rect_filled(play, CornerRadius::same(20), if hov { self.pal.accent } else { Color32::from_white_alpha(235) });
-        ui.painter().text(play.center(), Align2::CENTER_CENTER, "\u{25B6}  Play", FontId::proportional(15.0), if hov { self.pal.on_accent() } else { Color32::from_rgb(20, 20, 28) });
+        ui.painter().text(
+            play.center(),
+            Align2::CENTER_CENTER,
+            "\u{25B6}  Play",
+            FontId::proportional(15.0),
+            if hov { self.pal.on_accent() } else { Color32::from_rgb(20, 20, 28) },
+        );
         if resp.clicked() {
             if hov {
                 self.play(v, false, None, ctx);
@@ -633,7 +674,10 @@ impl App {
     fn page_home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         self.heading(ui, "Home");
         if !self.ytdlp_ok {
-            ui.label(RichText::new("yt-dlp is not installed, so Huginn cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).").color(self.pal.red));
+            ui.label(
+                RichText::new("yt-dlp is not installed, so Huginn cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).")
+                    .color(self.pal.red),
+            );
             return;
         }
         let feed: Vec<Video> = self.lib.feed().into_iter().cloned().collect();
@@ -646,13 +690,37 @@ impl App {
                 Color32::from_rgba_unmultiplied(8, 8, 16, ((0.55 - 0.45 * f) * 255.0) as u8)
             });
             let p = ui.painter();
-            p.text(rect.left_top() + vec2(28.0, 40.0), Align2::LEFT_CENTER, "No account needed", FontId::proportional(12.5), Color32::from_white_alpha(210));
-            p.text(rect.left_top() + vec2(28.0, 82.0), Align2::LEFT_CENTER, "Subscribe to channels, here on this computer", FontId::proportional(28.0), Color32::WHITE);
-            p.text(rect.left_top() + vec2(28.0, 122.0), Align2::LEFT_CENTER, "Search for a channel, or bring your subscriptions from NewPipe, FreeTube or OpenTubeX.", FontId::proportional(15.0), Color32::from_white_alpha(225));
+            p.text(
+                rect.left_top() + vec2(28.0, 40.0),
+                Align2::LEFT_CENTER,
+                "No account needed",
+                FontId::proportional(12.5),
+                Color32::from_white_alpha(210),
+            );
+            p.text(
+                rect.left_top() + vec2(28.0, 82.0),
+                Align2::LEFT_CENTER,
+                "Subscribe to channels, here on this computer",
+                FontId::proportional(28.0),
+                Color32::WHITE,
+            );
+            p.text(
+                rect.left_top() + vec2(28.0, 122.0),
+                Align2::LEFT_CENTER,
+                "Search for a channel, or bring your subscriptions from NewPipe, FreeTube or OpenTubeX.",
+                FontId::proportional(15.0),
+                Color32::from_white_alpha(225),
+            );
             let b = Rect::from_min_size(rect.left_bottom() + vec2(28.0, -62.0), vec2(220.0, 38.0));
             let hov = ui.rect_contains_pointer(b);
             ui.painter().rect_filled(b, CornerRadius::same(19), if hov { Color32::WHITE } else { Color32::from_white_alpha(230) });
-            ui.painter().text(b.center(), Align2::CENTER_CENTER, "Import subscriptions\u{2026}", FontId::proportional(14.5), Color32::from_rgb(20, 20, 28));
+            ui.painter().text(
+                b.center(),
+                Align2::CENTER_CENTER,
+                "Import subscriptions\u{2026}",
+                FontId::proportional(14.5),
+                Color32::from_rgb(20, 20, 28),
+            );
             if hov && ui.input(|i| i.pointer.primary_clicked()) {
                 self.go(Page::Subscriptions);
             }
@@ -668,7 +736,8 @@ impl App {
             ui.label(RichText::new("No videos yet: refresh on the Subscriptions page.").color(self.pal.dim));
         }
         self.status_line(ui);
-        let unfinished: Vec<Video> = self.lib.history.iter().filter(|w| w.position.unwrap_or(0) > 0).take(4).map(|w| w.video.clone()).collect();
+        let unfinished: Vec<Video> =
+            self.lib.history.iter().filter(|w| w.position.unwrap_or(0) > 0).take(4).map(|w| w.video.clone()).collect();
         if !unfinished.is_empty() {
             self.section(ui, "Continue watching");
             self.grid(ui, ctx, &unfinished, true);
@@ -692,11 +761,17 @@ impl App {
                 ui.label(RichText::new(format!("{d} of {t}")).color(self.pal.dim));
             } else if self.lib.refreshed > 0 {
                 let mins = huginn_core::library::now().saturating_sub(self.lib.refreshed) / 60;
-                ui.label(RichText::new(if mins < 1 { "Refreshed just now".to_string() } else { format!("Refreshed {mins} min ago") }).color(self.pal.dim));
+                ui.label(
+                    RichText::new(if mins < 1 { "Refreshed just now".to_string() } else { format!("Refreshed {mins} min ago") })
+                        .color(self.pal.dim),
+                );
             }
         });
         if !self.feed_errors.is_empty() {
-            ui.label(RichText::new(format!("{} channels did not answer: {}", self.feed_errors.len(), self.feed_errors.join("; "))).color(self.pal.amber));
+            ui.label(
+                RichText::new(format!("{} channels did not answer: {}", self.feed_errors.len(), self.feed_errors.join("; ")))
+                    .color(self.pal.amber),
+            );
         }
         self.status_line(ui);
 
@@ -704,10 +779,21 @@ impl App {
         ui.label(RichText::new("From NewPipe (Settings > Content > Export subscriptions), FreeTube or OpenTubeX (profiles.db), or Google Takeout (subscriptions.csv).").color(self.pal.dim));
         // export files that are already in Downloads, offered by name
         let downloads = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads");
-        let mut found: Vec<PathBuf> = std::fs::read_dir(&downloads).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| {
-            let n = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-            p.is_file() && (n.contains("newpipe") && n.ends_with(".json") || n == "profiles.db" || n == "subscriptions.csv" || n.contains("subscriptions") && n.ends_with(".json"))
-        }).collect()).unwrap_or_default();
+        let mut found: Vec<PathBuf> = std::fs::read_dir(&downloads)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        let n = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+                        p.is_file()
+                            && (n.contains("newpipe") && n.ends_with(".json")
+                                || n == "profiles.db"
+                                || n == "subscriptions.csv"
+                                || n.contains("subscriptions") && n.ends_with(".json"))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         found.sort();
         let mut import: Option<PathBuf> = None;
         for p in &found {
@@ -740,11 +826,20 @@ impl App {
                 let tex = self.tex(ui, c.avatar.as_deref());
                 match tex {
                     Some(t) => {
-                        ui.painter().add(egui::epaint::RectShape::filled(r, CornerRadius::same(18), Color32::WHITE).with_texture(t.id, widgets::cover_uv(t.size, r)));
+                        ui.painter().add(
+                            egui::epaint::RectShape::filled(r, CornerRadius::same(18), Color32::WHITE)
+                                .with_texture(t.id, widgets::cover_uv(t.size, r)),
+                        );
                     }
                     None => {
                         ui.painter().circle_filled(r.center(), 18.0, self.pal.field);
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, c.name.chars().next().unwrap_or('?').to_string(), FontId::proportional(16.0), self.pal.text);
+                        ui.painter().text(
+                            r.center(),
+                            Align2::CENTER_CENTER,
+                            c.name.chars().next().unwrap_or('?').to_string(),
+                            FontId::proportional(16.0),
+                            self.pal.text,
+                        );
                     }
                 }
                 if ui.add(egui::Label::new(RichText::new(&c.name).size(15.0)).sense(Sense::click())).clicked() {
@@ -833,7 +928,13 @@ impl App {
         widgets::picture(ui, rect, 16, tex.as_ref(), &self.pal);
         ui.painter().rect_filled(rect, CornerRadius::same(16), Color32::from_black_alpha(if resp.hovered() { 40 } else { 70 }));
         ui.painter().circle_filled(rect.center(), 38.0, Color32::from_white_alpha(if resp.hovered() { 250 } else { 225 }));
-        ui.painter().text(rect.center() + vec2(3.0, 0.0), Align2::CENTER_CENTER, "\u{25B6}", FontId::proportional(30.0), Color32::from_rgb(20, 20, 28));
+        ui.painter().text(
+            rect.center() + vec2(3.0, 0.0),
+            Align2::CENTER_CENTER,
+            "\u{25B6}",
+            FontId::proportional(30.0),
+            Color32::from_rgb(20, 20, 28),
+        );
         if resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
@@ -850,14 +951,20 @@ impl App {
         ui.label(RichText::new(&v.title).size(22.0).strong());
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.add(egui::Label::new(RichText::new(&v.channel).size(15.0).color(self.pal.accent)).sense(Sense::click())).clicked() && !v.channel_id.is_empty() {
+            if ui.add(egui::Label::new(RichText::new(&v.channel).size(15.0).color(self.pal.accent)).sense(Sense::click())).clicked()
+                && !v.channel_id.is_empty()
+            {
                 self.open_channel(&v.channel_id.clone(), ctx);
             }
             if let Some(f) = d.followers {
                 ui.label(RichText::new(format!("{} subscribers", count_text(f))).color(self.pal.dim));
             }
             let subscribed = self.lib.subscribed(&v.channel_id);
-            if !v.channel_id.is_empty() && widgets::pill(ui, &self.pal, if subscribed { "Subscribed" } else { "Subscribe" }, !subscribed).on_hover_text(if subscribed { "Click to unsubscribe" } else { "Its videos come to Home" }).clicked() {
+            if !v.channel_id.is_empty()
+                && widgets::pill(ui, &self.pal, if subscribed { "Subscribed" } else { "Subscribe" }, !subscribed)
+                    .on_hover_text(if subscribed { "Click to unsubscribe" } else { "Its videos come to Home" })
+                    .clicked()
+            {
                 self.subscribe(Channel { id: v.channel_id.clone(), name: v.channel.clone(), avatar: None, followers: d.followers }, ctx);
             }
         });
@@ -900,8 +1007,13 @@ impl App {
             let mut jump: Option<f64> = None;
             for c in &real {
                 let t = c.start as u64;
-                let stamp = if t >= 3600 { format!("{}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60) } else { format!("{}:{:02}", t / 60, t % 60) };
-                if ui.add(egui::Label::new(RichText::new(format!("{stamp}   {}", c.title))).sense(Sense::click())).on_hover_text("Play from here").clicked() {
+                let stamp =
+                    if t >= 3600 { format!("{}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60) } else { format!("{}:{:02}", t / 60, t % 60) };
+                if ui
+                    .add(egui::Label::new(RichText::new(format!("{stamp}   {}", c.title))).sense(Sense::click()))
+                    .on_hover_text("Play from here")
+                    .clicked()
+                {
                     jump = Some(c.start);
                 }
             }
@@ -936,7 +1048,10 @@ impl App {
             let (r, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
             match self.tex(ui, c.avatar.as_deref()) {
                 Some(t) => {
-                    ui.painter().add(egui::epaint::RectShape::filled(r, CornerRadius::same(32), Color32::WHITE).with_texture(t.id, widgets::cover_uv(t.size, r)));
+                    ui.painter().add(
+                        egui::epaint::RectShape::filled(r, CornerRadius::same(32), Color32::WHITE)
+                            .with_texture(t.id, widgets::cover_uv(t.size, r)),
+                    );
                 }
                 None => {
                     ui.painter().circle_filled(r.center(), 32.0, self.pal.field);
@@ -979,7 +1094,9 @@ impl App {
             }
         });
         if self.downloads.is_empty() {
-            ui.label(RichText::new("Nothing downloaded in this session. A video's page has Download and Download sound.").color(self.pal.dim));
+            ui.label(
+                RichText::new("Nothing downloaded in this session. A video's page has Download and Download sound.").color(self.pal.dim),
+            );
         }
         for d in self.downloads.clone() {
             let d = d.lock().map(|d| d.clone()).ok();
@@ -1074,7 +1191,12 @@ impl eframe::App for App {
             .frame(egui::Frame::new().fill(pal.sidebar).inner_margin(Margin::symmetric(10, 10)))
             .show(ui, |ui| {
                 ui.add_space(2.0);
-                let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search videos").desired_width(f32::INFINITY).margin(vec2(8.0, 6.0)));
+                let r = ui.add(
+                    egui::TextEdit::singleline(&mut self.search)
+                        .hint_text("Search videos")
+                        .desired_width(f32::INFINITY)
+                        .margin(vec2(8.0, 6.0)),
+                );
                 if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     self.do_search(&ctx);
                 }
@@ -1095,7 +1217,13 @@ impl eframe::App for App {
                     } else if resp.hovered() {
                         ui.painter().rect_filled(rect, CornerRadius::same(8), pal.hover);
                     }
-                    ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, label, FontId::proportional(14.0), if sel { pal.accent } else { pal.text });
+                    ui.painter().text(
+                        rect.left_center() + vec2(14.0, 0.0),
+                        Align2::LEFT_CENTER,
+                        label,
+                        FontId::proportional(14.0),
+                        if sel { pal.accent } else { pal.text },
+                    );
                     if let Some(n) = badge {
                         let c = rect.right_center() - vec2(20.0, 0.0);
                         ui.painter().circle_filled(c, 10.0, pal.accent.gamma_multiply(0.9));
@@ -1132,44 +1260,52 @@ impl eframe::App for App {
                     } else if resp.hovered() {
                         ui.painter().rect_filled(rect, CornerRadius::same(8), pal.hover);
                     }
-                    ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, "Settings", FontId::proportional(14.0), pal.dim);
+                    ui.painter().text(
+                        rect.left_center() + vec2(14.0, 0.0),
+                        Align2::LEFT_CENTER,
+                        "Settings",
+                        FontId::proportional(14.0),
+                        pal.dim,
+                    );
                     if resp.clicked() {
                         self.go(Page::Settings);
                     }
                 });
             });
 
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(pal.bg).inner_margin(Margin { left: 28, right: 12, top: 6, bottom: 18 })).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                if ui.add_enabled(!self.back.is_empty(), egui::Button::new("\u{2039}").min_size(vec2(30.0, 24.0))).clicked() {
-                    if let Some(p) = self.back.pop() {
-                        self.page = p;
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(pal.bg).inner_margin(Margin { left: 28, right: 12, top: 6, bottom: 18 }))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    if ui.add_enabled(!self.back.is_empty(), egui::Button::new("\u{2039}").min_size(vec2(30.0, 24.0))).clicked() {
+                        if let Some(p) = self.back.pop() {
+                            self.page = p;
+                        }
                     }
-                }
-                chrome::drag_area(ui, ui.available_width() - chrome::controls_width());
-                chrome::window_controls(ui, &pal);
+                    chrome::drag_area(ui, ui.available_width() - chrome::controls_width());
+                    chrome::window_controls(ui, &pal);
+                });
+                egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt(format!("{:?}", self.page)).show(ui, |ui| {
+                    ui.set_max_width((ui.available_width() - 20.0).min(1400.0));
+                    match self.page.clone() {
+                        Page::Home => self.page_home(ui, &ctx),
+                        Page::Subscriptions => self.page_subscriptions(ui, &ctx),
+                        Page::Search => self.page_search(ui, &ctx),
+                        Page::Video(id) => self.page_video(ui, &ctx, &id),
+                        Page::Channel(id) => self.page_channel(ui, &ctx, &id),
+                        Page::Saved => {
+                            let l = self.lib.saved.clone();
+                            self.page_list(ui, &ctx, "Saved", l, "Videos you save (on a video's page) are kept here.");
+                        }
+                        Page::History => {
+                            let l: Vec<Video> = self.lib.history.iter().map(|w| w.video.clone()).take(120).collect();
+                            self.page_list(ui, &ctx, "History", l, "Videos you play show up here.");
+                        }
+                        Page::Downloads => self.page_downloads(ui),
+                        Page::Settings => self.page_settings(ui),
+                    }
+                });
             });
-            egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt(format!("{:?}", self.page)).show(ui, |ui| {
-                ui.set_max_width((ui.available_width() - 20.0).min(1400.0));
-                match self.page.clone() {
-                    Page::Home => self.page_home(ui, &ctx),
-                    Page::Subscriptions => self.page_subscriptions(ui, &ctx),
-                    Page::Search => self.page_search(ui, &ctx),
-                    Page::Video(id) => self.page_video(ui, &ctx, &id),
-                    Page::Channel(id) => self.page_channel(ui, &ctx, &id),
-                    Page::Saved => {
-                        let l = self.lib.saved.clone();
-                        self.page_list(ui, &ctx, "Saved", l, "Videos you save (on a video's page) are kept here.");
-                    }
-                    Page::History => {
-                        let l: Vec<Video> = self.lib.history.iter().map(|w| w.video.clone()).take(120).collect();
-                        self.page_list(ui, &ctx, "History", l, "Videos you play show up here.");
-                    }
-                    Page::Downloads => self.page_downloads(ui),
-                    Page::Settings => self.page_settings(ui),
-                }
-            });
-        });
         // the small player in the corner while browsing elsewhere
         if let Some(id) = self.now.as_ref().map(|n| n.id().to_string()) {
             if self.page != Page::Video(id) {
@@ -1190,7 +1326,12 @@ impl eframe::App for App {
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1240.0, 800.0]).with_min_inner_size([760.0, 480.0]).with_title("Huginn").with_app_id("huginn").with_decorations(false),
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1240.0, 800.0])
+            .with_min_inner_size([760.0, 480.0])
+            .with_title("Huginn")
+            .with_app_id("huginn")
+            .with_decorations(false),
         ..Default::default()
     };
     eframe::run_native(
