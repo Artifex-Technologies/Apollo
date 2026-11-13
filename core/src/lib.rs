@@ -36,4 +36,30 @@ pub trait Extractor: Send + Sync {
     fn channel(&self, id: &str, limit: usize) -> Result<(Channel, Vec<Video>), Error>;
     /// A video's page: description, chapters, and the streams to play (picture at most `max_height` lines, or sound only).
     fn details(&self, id: &str, max_height: u32, audio_only: bool) -> Result<Details, Error>;
+    /// Channels whose name matches `query`, the closest name first (see `channels_first`).
+    fn search_channels(&self, _query: &str, _limit: usize) -> Result<Vec<Channel>, Error> {
+        Ok(vec![])
+    }
+}
+
+/// Letters and digits only, lowercase: "Linus Tech Tips" and "linustechtips" are the same name.
+fn plain(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// The channel named exactly as searched (ignoring case, spaces and punctuation) goes first, then names that start with it,
+/// then the rest in the order the site gave.
+pub fn channels_first(query: &str, mut list: Vec<Channel>) -> Vec<Channel> {
+    let q = plain(query);
+    list.sort_by_key(|c| {
+        let n = plain(&c.name);
+        if n == q {
+            0
+        } else if !q.is_empty() && n.starts_with(&q) {
+            1
+        } else {
+            2
+        }
+    });
+    list
 }

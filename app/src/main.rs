@@ -111,6 +111,8 @@ struct App {
     search: String,
     searched: String,
     results: Option<Result<Vec<Video>, String>>,
+    /// the channels the search found, closest name first (None while it runs)
+    found_channels: Option<Vec<Channel>>,
     details: HashMap<String, Loading<Details>>,
     channels: HashMap<String, Loading<(Channel, Vec<Video>)>>,
     /// a refresh of the feed: (done, total) while it runs
@@ -171,6 +173,7 @@ impl App {
             search: String::new(),
             searched: String::new(),
             results: None,
+            found_channels: None,
             details: HashMap::new(),
             channels: HashMap::new(),
             refreshing: None,
@@ -256,6 +259,11 @@ impl App {
                 Msg::Search(q, r) => {
                     if q == self.searched {
                         self.results = Some(r);
+                    }
+                }
+                Msg::SearchChannels(q, c) => {
+                    if q == self.searched {
+                        self.found_channels = Some(c);
                     }
                 }
                 Msg::Details(id, r) => {
@@ -394,8 +402,13 @@ impl App {
         }
         self.searched = q.clone();
         self.results = None;
+        self.found_channels = None;
         let x = self.x.clone();
+        let q2 = q.clone();
         jobs::spawn(&self.tx, ctx, move || Msg::Search(q.clone(), x.search(&q, 40).map_err(|e| e.to_string())));
+        // the channels at the same time, so a channel's name searched for comes up first, ready to subscribe to
+        let x = self.x.clone();
+        jobs::spawn(&self.tx, ctx, move || Msg::SearchChannels(q2.clone(), x.search_channels(&q2, 6).unwrap_or_default()));
         self.go(Page::Search);
     }
 
@@ -866,6 +879,7 @@ impl App {
 
     fn page_search(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         self.heading(ui, &format!("Results for \u{201c}{}\u{201d}", self.searched));
+        self.found_channels_ui(ui, ctx);
         match self.results.clone() {
             None => {
                 ui.spinner();
@@ -895,6 +909,59 @@ impl App {
                 self.grid(ui, ctx, &list, true);
             }
         }
+    }
+
+    /// The channels a search found: the closest name as a card (picture, name, subscribers, Subscribe), then a few more as rows.
+    fn found_channels_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let Some(list) = self.found_channels.clone().filter(|l| !l.is_empty()) else { return };
+        for (i, c) in list.iter().take(4).enumerate() {
+            let big = i == 0;
+            let size = if big { 64.0 } else { 36.0 };
+            let frame = egui::Frame::new()
+                .fill(if big { self.pal.field } else { Color32::TRANSPARENT })
+                .corner_radius(CornerRadius::same(12))
+                .inner_margin(if big { 12 } else { 4 });
+            frame.show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let (r, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+                    match self.tex(ui, c.avatar.as_deref()) {
+                        Some(t) => {
+                            ui.painter().add(
+                                egui::epaint::RectShape::filled(r, CornerRadius::same((size / 2.0) as u8), Color32::WHITE)
+                                    .with_texture(t.id, widgets::cover_uv(t.size, r)),
+                            );
+                        }
+                        None => {
+                            ui.painter().circle_filled(r.center(), size / 2.0, self.pal.field);
+                        }
+                    }
+                    let mut open = resp.on_hover_text("The channel's page").clicked();
+                    ui.vertical(|ui| {
+                        let name = RichText::new(&c.name).size(if big { 20.0 } else { 15.0 }).strong();
+                        open |= ui.add(egui::Label::new(name).sense(Sense::click())).on_hover_text("The channel's page").clicked();
+                        if let Some(f) = c.followers {
+                            ui.label(RichText::new(format!("{} subscribers", count_text(f))).color(self.pal.dim));
+                        }
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let subscribed = self.lib.subscribed(&c.id);
+                        if widgets::pill(ui, &self.pal, if subscribed { "Subscribed" } else { "Subscribe" }, !subscribed)
+                            .on_hover_text(if subscribed { "Click to unsubscribe" } else { "Its videos come to Home" })
+                            .clicked()
+                        {
+                            self.subscribe(c.clone(), ctx);
+                        }
+                    });
+                    if open {
+                        self.open_channel(&c.id, ctx);
+                    }
+                });
+            });
+            if big {
+                ui.add_space(6.0);
+            }
+        }
+        ui.add_space(10.0);
     }
 
     fn page_video(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, id: &str) {

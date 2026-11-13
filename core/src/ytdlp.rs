@@ -106,6 +106,18 @@ impl Extractor for YtDlp {
         Ok(parse_channel(&v, id))
     }
 
+    fn search_channels(&self, query: &str, limit: usize) -> Result<Vec<Channel>, Error> {
+        let q = query.trim();
+        if q.is_empty() {
+            return Ok(vec![]);
+        }
+        // YouTube's results page with its "Channels" filter; the query is percent-encoded, so it stays one argument of a URL
+        let url = format!("https://www.youtube.com/results?search_query={}&sp=EgIQAg%253D%253D", encode(q));
+        let end = limit.clamp(1, 20).to_string();
+        let v = self.json(&["--flat-playlist", "--playlist-end", &end, "--", &url])?;
+        Ok(crate::channels_first(q, parse_channel_results(&v)))
+    }
+
     fn details(&self, id: &str, max_height: u32, audio_only: bool) -> Result<Details, Error> {
         if !valid_video_id(id) {
             return Err(Error::Failed(format!("not a video id: {id}")));
@@ -163,6 +175,37 @@ pub fn parse_video(e: &Value) -> Option<Video> {
 
 pub fn parse_list(v: &Value) -> Vec<Video> {
     v.get("entries").and_then(Value::as_array).map(|a| a.iter().filter_map(parse_video).collect()).unwrap_or_default()
+}
+
+/// A query as part of a URL: letters, digits and -._~ as they are, everything else as %XX (UTF-8).
+pub fn encode(q: &str) -> String {
+    q.bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .collect()
+}
+
+/// A channel search's entries: each channel's id, name, picture (the largest square one, made https) and subscriber count.
+pub fn parse_channel_results(v: &Value) -> Vec<Channel> {
+    let Some(entries) = v.get("entries").and_then(Value::as_array) else { return vec![] };
+    entries
+        .iter()
+        .filter_map(|e| {
+            let id = s(e, "channel_id");
+            let id = if id.is_empty() { s(e, "id") } else { id };
+            if !valid_channel_id(&id) {
+                return None;
+            }
+            let name = [s(e, "channel"), s(e, "title"), s(e, "uploader")].into_iter().find(|n| !n.is_empty())?;
+            let avatar = e
+                .get("thumbnails")
+                .and_then(Value::as_array)
+                .and_then(|t| t.iter().filter(|x| u(x, "width").is_some() && u(x, "width") == u(x, "height")).max_by_key(|x| u(x, "width")))
+                .and_then(|x| x.get("url").and_then(Value::as_str))
+                .map(|url| if let Some(rest) = url.strip_prefix("//") { format!("https://{rest}") } else { url.to_string() })
+                .filter(|url| url.starts_with("https://"));
+            Some(Channel { id, name, avatar, followers: u(e, "channel_follower_count") })
+        })
+        .collect()
 }
 
 pub fn parse_channel(v: &Value, id: &str) -> (Channel, Vec<Video>) {
@@ -253,6 +296,23 @@ pub fn parse_details(v: &Value) -> Details {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn channel_search_results_and_the_exact_name_first() {
+        let v: Value = serde_json::from_str(r#"{"entries":[
+            {"id":"UCeeFfhMcJa1kjtfZAGskOCA","title":"TechLinked","channel":"TechLinked","channel_id":"UCeeFfhMcJa1kjtfZAGskOCA",
+             "channel_follower_count":1980000,"thumbnails":[{"url":"//yt3.ggpht.com/a=s88","width":88,"height":88},{"url":"//yt3.ggpht.com/a=s176","width":176,"height":176}]},
+            {"id":"UC0vBXGSyV14uvJ4hECDOl0Q","title":"Techquickie","channel":"Techquickie","channel_id":"UC0vBXGSyV14uvJ4hECDOl0Q"},
+            {"id":"--exec=boom","title":"hostile"},
+            {"id":"3lJ5oT_JviI","title":"a video, not a channel"}]}"#).unwrap();
+        let c = parse_channel_results(&v);
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[0].avatar.as_deref(), Some("https://yt3.ggpht.com/a=s176"), "the largest square picture, over https");
+        assert_eq!(c[0].followers, Some(1980000));
+        let first = crate::channels_first("tech quickie", c);
+        assert_eq!(first[0].name, "Techquickie");
+        assert_eq!(encode("Linus Tech Tips & co/é"), "Linus%20Tech%20Tips%20%26%20co%2F%C3%A9");
+    }
 
     #[test]
     fn search_results_keep_videos_only() {
