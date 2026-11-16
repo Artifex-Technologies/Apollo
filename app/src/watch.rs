@@ -1,10 +1,10 @@
-//! Playing inside Huginn: the video's picture as a texture (yggdrasil-player's libVLC layer, so both play with the same code), the
+//! Playing inside Ratatoskr: the video's picture as a texture (yggdrasil-player's libVLC layer, so both play with the same code), the
 //! controls over it, the small player in the corner while you browse (as YouTube's phone apps do), full screen, and "pop out" into
 //! yggdrasil-player's own window from the same second. While something plays the screen does not dim (systemd-inhibit, like the
 //! player).
 
 use eframe::egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, TextureHandle, TextureOptions};
-use huginn_core::model::Details;
+use ratatoskr_core::model::Details;
 use yggdrasil_player::vlc::{Player, State};
 use yggdrasil_ui::theme::Palette;
 
@@ -159,7 +159,7 @@ impl Now {
         vlc.set_volume(if muted { 0 } else { volume });
         // the screen stays awake while it plays (logind's idle lock, which yggdrasil-idle honours)
         let inhibit = std::process::Command::new("systemd-inhibit")
-            .args(["--what=idle", "--who=Huginn", "--why=Playing a video", "--mode=block", "sleep", "infinity"])
+            .args(["--what=idle", "--who=Ratatoskr", "--why=Playing a video", "--mode=block", "sleep", "infinity"])
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -216,7 +216,7 @@ impl Now {
         if let Some(Some(img)) = img {
             match &mut self.tex {
                 Some(t) => t.set(img, TextureOptions::LINEAR),
-                None => self.tex = Some(ctx.load_texture("huginn-video", img, TextureOptions::LINEAR)),
+                None => self.tex = Some(ctx.load_texture("ratatoskr-video", img, TextureOptions::LINEAR)),
             }
         }
     }
@@ -240,7 +240,7 @@ impl Now {
 
     /// The video page's player: the picture with the controls over its bottom (shown while the pointer moves or it is paused).
     pub fn big(&mut self, ui: &mut egui::Ui, rect: Rect, thumb: Option<&crate::widgets::Tex>, pal: &Palette, full: bool) -> Ask {
-        let resp = ui.interact(rect, ui.id().with("huginn-player"), Sense::click());
+        let resp = ui.interact(rect, ui.id().with("ratatoskr-player"), Sense::click());
         self.picture(ui, rect, if full { 0 } else { 16 }, thumb, pal);
         if ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) && resp.hovered() {
             self.last_motion = std::time::Instant::now();
@@ -269,7 +269,7 @@ impl Now {
         let (t, len) = (self.vlc.time().max(0), self.vlc.length().max(0));
         // the seek bar
         let bar = Rect::from_min_max(pos2(band.left() + 16.0, band.top() + 14.0), pos2(band.right() - 16.0, band.top() + 22.0));
-        let bresp = ui.interact(bar.expand2(vec2(0.0, 6.0)), ui.id().with("huginn-seek"), Sense::click_and_drag());
+        let bresp = ui.interact(bar.expand2(vec2(0.0, 6.0)), ui.id().with("ratatoskr-seek"), Sense::click_and_drag());
         let frac = self.drag.unwrap_or(if len > 0 { t as f32 / len as f32 } else { 0.0 });
         ui.painter().rect_filled(
             Rect::from_min_max(pos2(bar.left(), bar.center().y - 2.0), pos2(bar.right(), bar.center().y + 2.0)),
@@ -301,7 +301,7 @@ impl Now {
         let y = band.bottom() - 22.0;
         let button = |ui: &mut egui::Ui, x: f32, which: Icon, tip: &str| -> bool {
             let r = Rect::from_center_size(pos2(x, y), vec2(32.0, 30.0));
-            let resp = ui.interact(r, ui.id().with(("huginn-btn", which)), Sense::click()).on_hover_text(tip);
+            let resp = ui.interact(r, ui.id().with(("ratatoskr-btn", which)), Sense::click()).on_hover_text(tip);
             if resp.hovered() {
                 ui.painter().circle_filled(r.center(), 15.0, Color32::from_white_alpha(36));
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -359,7 +359,7 @@ impl Now {
         let screen = ctx.content_rect();
         let w = 380.0;
         let h = w * 9.0 / 16.0;
-        egui::Area::new(egui::Id::new("huginn-mini"))
+        egui::Area::new(egui::Id::new("ratatoskr-mini"))
             .order(egui::Order::Foreground)
             .fixed_pos(pos2(screen.right() - w - 24.0, screen.bottom() - h - 72.0))
             .show(ctx, |ui| {

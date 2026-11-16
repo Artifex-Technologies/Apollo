@@ -1,4 +1,4 @@
-//! What Huginn shows: videos, channels, a video's details and the streams to play.
+//! What Ratatoskr shows: videos, channels, a video's details and the streams to play.
 
 use serde::{Deserialize, Serialize};
 

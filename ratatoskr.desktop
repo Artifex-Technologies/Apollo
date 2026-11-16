@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ratatoskr
+GenericName=Video player
+Comment=Videos without an account: search, subscriptions, downloads
+Exec=ratatoskr %u
+Icon=ratatoskr
+Terminal=false
+Categories=AudioVideo;Video;Network;
+Keywords=youtube;video;subscriptions;newpipe;freetube;stream;download;huginn;
+StartupWMClass=ratatoskr

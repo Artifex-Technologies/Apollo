@@ -1,6 +1,6 @@
 //! The desktop extractor: yt-dlp (https://github.com/yt-dlp/yt-dlp, public domain), run as a program with its JSON output. It is
-//! the part that has to keep up with YouTube, and yt-dlp's people do that; Huginn only reads its answers. Ids are checked before they
-//! go on a command line, and every URL Huginn builds starts with https://www.youtube.com, so nothing a page says becomes an option.
+//! the part that has to keep up with YouTube, and yt-dlp's people do that; Ratatoskr only reads its answers. Ids are checked before they
+//! go on a command line, and every URL Ratatoskr builds starts with https://www.youtube.com, so nothing a page says becomes an option.
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};

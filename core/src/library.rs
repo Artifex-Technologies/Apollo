@@ -1,7 +1,7 @@
 //! The user's library, kept on this device only: subscriptions (no account), the feed made from them, watch history and saved
-//! videos. Plain JSON files in one folder the app names (on the desktop ~/.local/share/yggdrasil/huginn).
+//! videos. Plain JSON files in one folder the app names (on the desktop ~/.local/share/yggdrasil/ratatoskr).
 //!
-//! The feed: a channel listing does not say when a video came out, so each video is stamped with when Huginn first saw it, and the
+//! The feed: a channel listing does not say when a video came out, so each video is stamped with when Ratatoskr first saw it, and the
 //! feed is newest-first by that (with the channel's own order inside one refresh). From the second refresh on, new uploads are on
 //! top within the refresh interval; a video's own page gives its real date.
 
@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn feed_order_refresh_and_files() {
-        let d = std::env::temp_dir().join(format!("huginn-lib-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("ratatoskr-lib-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let mut l = Library::open(&d);
         let ch = Channel { id: "UC0vBXGSyV14uvJ4hECDOl0Q".into(), name: "Old".into(), ..Default::default() };

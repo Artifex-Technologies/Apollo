@@ -1,25 +1,27 @@
-# Huginn: videos without an account, in Yggdrasil's look. Built from this checkout, on my own machines only: this repository is
-# private and Huginn is not in Labyrinth's public package repository or in Agora (moved out of Yggdrasil on 2026-11-08).
+# Ratatoskr: videos without an account, in Yggdrasil's look. Built from this checkout, on my own machines only: this repository is
+# private and Ratatoskr is not in Labyrinth's public package repository or in Agora (moved out of Yggdrasil on 2026-11-08).
 #   cd pkgbuild && makepkg -si
-pkgname=huginn-git
+# Called Huginn (huginn-git) until 2026-11-15: this package replaces it, and the app moves Huginn's files on its first start.
+pkgname=ratatoskr-git
 pkgver=1.0.0
 pkgrel=1
-# 1 as in Labyrinth's recipe before the move, so a build from here is an update of what is installed
+# 1 as in Labyrinth's recipe before the move (kept from huginn-git)
 epoch=1
-pkgdesc="Huginn: videos without an account, in Yggdrasil's look"
+pkgdesc="Ratatoskr: videos without an account, in Yggdrasil's look"
 arch=('x86_64')
-url='https://github.com/Artifex-Technologies/Huginn'
+url='https://github.com/Artifex-Technologies/Ratatoskr'
 license=('MPL-2.0')
 depends=('gcc-libs' 'wayland' 'libxkbcommon' 'yt-dlp' 'curl' 'yggdrasil-player>=0.1.0-3')
 optdepends=('ffmpeg: joins a downloaded picture and its sound into one file')
 makedepends=('cargo' 'git')
-provides=('huginn')
-conflicts=('huginn')
+provides=('ratatoskr' 'huginn-git')
+conflicts=('ratatoskr' 'huginn-git' 'huginn')
+replaces=('huginn-git')
 options=('!lto')
 
 _src="$startdir/.."
 
-# The version is Huginn's own (VERSION at the top of this repository); the build number counts its commits since that release
+# The version is Ratatoskr's own (VERSION at the top of this repository); the build number counts its commits since that release
 # (the helper below is a copy of Labyrinth_OS's scripts/package-version.sh; its docs/VERSIONING.md)
 # --- package version (scripts/package-version.sh) ---
 # _version CHECKOUT [PATH...]: sets pkgver and pkgrel. pkgver is the VERSION file at the top of CHECKOUT's git repository (as
@@ -75,8 +77,10 @@ check() {
 
 package() {
   cd "$_src"
-  install -Dm755 "$srcdir/target/release/huginn" "$pkgdir/usr/bin/huginn"
-  install -Dm644 huginn.desktop "$pkgdir/usr/share/applications/huginn.desktop"
-  install -Dm644 huginn.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/huginn.svg"
-  install -Dm644 README.md "$pkgdir/usr/share/doc/huginn/README.md"
+  install -Dm755 "$srcdir/target/release/ratatoskr" "$pkgdir/usr/bin/ratatoskr"
+  # the old command, kept through release 1.0.0 only: the next release removes it (use `ratatoskr`)
+  ln -s ratatoskr "$pkgdir/usr/bin/huginn"
+  install -Dm644 ratatoskr.desktop "$pkgdir/usr/share/applications/ratatoskr.desktop"
+  install -Dm644 ratatoskr.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/ratatoskr.svg"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/ratatoskr/README.md"
 }

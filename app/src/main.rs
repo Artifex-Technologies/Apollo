@@ -1,10 +1,12 @@
-//! Huginn: videos without an account, in Yggdrasil's look (laid out like Agora). Home is the newest from your subscriptions; search,
+//! Ratatoskr: videos without an account, in Yggdrasil's look (laid out like Agora). Home is the newest from your subscriptions; search,
 //! channels, saved videos, history and downloads; videos play in yggdrasil-player. Everything you keep (subscriptions, history,
-//! saved videos) stays on this computer (~/.local/share/yggdrasil/huginn); the videos come through yt-dlp (huginn-core).
+//! saved videos) stays on this computer (~/.local/share/yggdrasil/ratatoskr); the videos come through yt-dlp (ratatoskr-core).
 //!
-//! Named after Odin's raven that flies out over the world each day and brings back what it saw.
+//! Named after Ratatoskr, the squirrel that runs up and down Yggdrasil carrying messages. Called Huginn until 2026-11-15 (`migrate`
+//! moves its files from the old name).
 
 mod jobs;
+mod migrate;
 mod watch;
 mod widgets;
 
@@ -14,11 +16,11 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, vec2, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, Rect, RichText, Sense, Stroke};
-use huginn_core::library::Library;
-use huginn_core::model::{count_text, Channel, Details, Video};
-use huginn_core::ytdlp::YtDlp;
-use huginn_core::{import, Extractor};
 use jobs::{DlState, Download, Msg, Pictures};
+use ratatoskr_core::library::Library;
+use ratatoskr_core::model::{count_text, Channel, Details, Video};
+use ratatoskr_core::ytdlp::YtDlp;
+use ratatoskr_core::{import, Extractor};
 use theme::Palette;
 use widgets::{columns, texture, video_card, CardClick, Tex};
 use yggdrasil_ui::{chrome, theme};
@@ -36,7 +38,7 @@ enum Page {
     Settings,
 }
 
-/// ~/.config/yggdrasil/huginn.conf: `quality = 1080`, `per_channel = 15`, `folder = ~/Videos/Huginn`.
+/// ~/.config/yggdrasil/ratatoskr.conf: `quality = 1080`, `per_channel = 15`, `folder = ~/Videos/Ratatoskr`.
 #[derive(Clone, Debug, PartialEq)]
 struct Conf {
     quality: u32,
@@ -47,13 +49,13 @@ struct Conf {
 impl Default for Conf {
     fn default() -> Self {
         let videos = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Videos");
-        Conf { quality: 1080, per_channel: 15, folder: videos.join("Huginn") }
+        Conf { quality: 1080, per_channel: 15, folder: videos.join("Ratatoskr") }
     }
 }
 
 impl Conf {
     fn path() -> PathBuf {
-        yggdrasil_conf::dirs::config().join("huginn.conf")
+        yggdrasil_conf::dirs::config().join("ratatoskr.conf")
     }
 
     fn parse(t: &str) -> Conf {
@@ -85,7 +87,7 @@ impl Conf {
         let _ = std::fs::create_dir_all(Self::path().parent().unwrap_or(&home));
         let _ = std::fs::write(
             Self::path(),
-            format!("# Huginn (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel),
+            format!("# Ratatoskr (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel),
         );
     }
 }
@@ -144,11 +146,11 @@ fn video_id_in(link: &str) -> Option<String> {
         .or_else(|| l.split_once("/shorts/").map(|(_, r)| r))
         .or_else(|| l.split_once("/live/").map(|(_, r)| r))?;
     let id: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    huginn_core::model::valid_video_id(&id).then_some(id)
+    ratatoskr_core::model::valid_video_id(&id).then_some(id)
 }
 
 fn library_dir() -> PathBuf {
-    yggdrasil_conf::dirs::data().join("huginn")
+    yggdrasil_conf::dirs::data().join("ratatoskr")
 }
 
 impl App {
@@ -189,7 +191,7 @@ impl App {
             muted: false,
             start_mini: false,
         };
-        // `huginn --search WORDS` or `huginn LINK` (a YouTube video or channel link) opens on it
+        // `ratatoskr --search WORDS` or `ratatoskr LINK` (a YouTube video or channel link) opens on it
         let mut args: Vec<String> = std::env::args().skip(1).collect();
         // `--mute`: start with the sound off
         if args.iter().any(|a| a == "--mute") {
@@ -210,7 +212,7 @@ impl App {
                     let v = Video { id, ..Default::default() };
                     app.open_video(&v, ctx);
                     app.back = vec![Page::Home];
-                    // `--play`: start it at once (a browser's "open in Huginn"); `--mini`: in the small player, on Home
+                    // `--play`: start it at once (a browser's "open in Ratatoskr"); `--mini`: in the small player, on Home
                     if args.iter().any(|a| a == "--play" || a == "--mini") {
                         app.play(&v, false, None, ctx);
                     }
@@ -223,7 +225,7 @@ impl App {
             None => {}
         }
         // a feed older than half an hour is refreshed when the window opens
-        if ytdlp_ok && !app.lib.subscriptions.is_empty() && huginn_core::library::now().saturating_sub(app.lib.refreshed) > 1800 {
+        if ytdlp_ok && !app.lib.subscriptions.is_empty() && ratatoskr_core::library::now().saturating_sub(app.lib.refreshed) > 1800 {
             app.refresh(ctx);
         }
         app
@@ -302,7 +304,7 @@ impl App {
                     );
                 }
                 Msg::FeedChannel(c, vids, done, total) => {
-                    self.lib.merge_channel(&c, vids, huginn_core::library::now());
+                    self.lib.merge_channel(&c, vids, ratatoskr_core::library::now());
                     self.refreshing = Some((done, total));
                 }
                 Msg::FeedFailed(e, done, total) => {
@@ -311,7 +313,7 @@ impl App {
                 }
                 Msg::FeedDone => {
                     self.refreshing = None;
-                    self.lib.refreshed = huginn_core::library::now();
+                    self.lib.refreshed = ratatoskr_core::library::now();
                     let _ = self.lib.save();
                 }
                 Msg::Played(r) => {
@@ -555,7 +557,7 @@ impl App {
             // its videos join the feed at once
             if let Some(Loading::Ready((ch, vids))) = self.channels.get(&c.id) {
                 let (ch, vids) = (ch.clone(), vids.clone());
-                self.lib.merge_channel(&ch, vids.into_iter().take(self.conf.per_channel).collect(), huginn_core::library::now());
+                self.lib.merge_channel(&ch, vids.into_iter().take(self.conf.per_channel).collect(), ratatoskr_core::library::now());
             } else {
                 let (x, tx, cid, per) = (self.x.clone(), self.tx.clone(), c.id.clone(), self.conf.per_channel);
                 let ctx = ctx.clone();
@@ -688,7 +690,7 @@ impl App {
         self.heading(ui, "Home");
         if !self.ytdlp_ok {
             ui.label(
-                RichText::new("yt-dlp is not installed, so Huginn cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).")
+                RichText::new("yt-dlp is not installed, so Ratatoskr cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).")
                     .color(self.pal.red),
             );
             return;
@@ -773,7 +775,7 @@ impl App {
                 ui.spinner();
                 ui.label(RichText::new(format!("{d} of {t}")).color(self.pal.dim));
             } else if self.lib.refreshed > 0 {
-                let mins = huginn_core::library::now().saturating_sub(self.lib.refreshed) / 60;
+                let mins = ratatoskr_core::library::now().saturating_sub(self.lib.refreshed) / 60;
                 ui.label(
                     RichText::new(if mins < 1 { "Refreshed just now".to_string() } else { format!("Refreshed {mins} min ago") })
                         .color(self.pal.dim),
@@ -1204,8 +1206,9 @@ impl App {
             self.conf = c;
         }
         self.section(ui, "Your subscriptions elsewhere");
-        if ui.button("Export for NewPipe").on_hover_text("Writes huginn-subscriptions.json into Downloads: NewPipe imports it").clicked() {
-            let p = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads").join("huginn-subscriptions.json");
+        if ui.button("Export for NewPipe").on_hover_text("Writes ratatoskr-subscriptions.json into Downloads: NewPipe imports it").clicked()
+        {
+            let p = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads").join("ratatoskr-subscriptions.json");
             self.note = match std::fs::write(&p, import::to_newpipe(&self.lib.subscriptions)) {
                 Ok(()) => format!("Written: {}", p.display()),
                 Err(e) => format!("{}: {e}", p.display()),
@@ -1219,7 +1222,7 @@ impl App {
         }
         self.status_line(ui);
         self.section(ui, "About");
-        ui.label(RichText::new("Videos come through yt-dlp; nothing about you leaves this computer except what YouTube sees of any viewer. Your subscriptions, history and saved videos are kept in ~/.local/share/yggdrasil/huginn.").color(self.pal.dim));
+        ui.label(RichText::new("Videos come through yt-dlp; nothing about you leaves this computer except what YouTube sees of any viewer. Your subscriptions, history and saved videos are kept in ~/.local/share/yggdrasil/ratatoskr.").color(self.pal.dim));
     }
 }
 
@@ -1392,17 +1395,30 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
+    // the files of the app's old name (Huginn) move to the new one before anything reads them
+    let said = migrate::run(&migrate::Places::here());
+    for line in &said {
+        eprintln!("ratatoskr: {line}");
+    }
+    // `--migrate`: only that, then say where the library is
+    if std::env::args().skip(1).any(|a| a == "--migrate") {
+        if said.is_empty() {
+            println!("nothing to move from Huginn");
+        }
+        println!("library: {}", library_dir().display());
+        return Ok(());
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1240.0, 800.0])
             .with_min_inner_size([760.0, 480.0])
-            .with_title("Huginn")
-            .with_app_id("huginn")
+            .with_title("Ratatoskr")
+            .with_app_id("ratatoskr")
             .with_decorations(false),
         ..Default::default()
     };
     eframe::run_native(
-        "Huginn",
+        "Ratatoskr",
         options,
         Box::new(|cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);

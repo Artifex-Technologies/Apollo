@@ -1,13 +1,13 @@
 [package]
-name = "huginn"
+name = "ratatoskr"
 version = "0.1.0"
 edition = "2021"
-description = "Huginn: videos without an account, in Yggdrasil's look (search, subscriptions, playback in yggdrasil-player, downloads)"
+description = "Ratatoskr: videos without an account, in Yggdrasil's look (search, subscriptions, playback in yggdrasil-player, downloads)"
 license = "MPL-2.0"
 
 [dependencies]
-huginn-core = { path = "../core" }
-# the libVLC layer of yggdrasil-player: Huginn plays inside its window with the same code
+ratatoskr-core = { path = "../core" }
+# the libVLC layer of yggdrasil-player: Ratatoskr plays inside its window with the same code
 yggdrasil-player = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "d60dace8ce830a28ce4adf7965671078cb65186d", default-features = false }
 yggdrasil-conf = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "d60dace8ce830a28ce4adf7965671078cb65186d" }
 # Yggdrasil's look and settings, from its public repository (this repository is private), pinned: move the rev to take changes

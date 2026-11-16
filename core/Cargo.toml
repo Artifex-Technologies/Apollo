@@ -1,8 +1,8 @@
 [package]
-name = "huginn-core"
+name = "ratatoskr-core"
 version = "0.1.0"
 edition = "2021"
-description = "Huginn's core: videos, channels, the library (subscriptions, history, playlists) and the extractors, without any UI"
+description = "Ratatoskr's core: videos, channels, the library (subscriptions, history, playlists) and the extractors, without any UI"
 license = "MPL-2.0"
 
 [dependencies]
