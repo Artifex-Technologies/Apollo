@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 1024 1024">
+  <!-- Apollo: a play button sending out waves, in line art. Liki's tile and accent, as Icarus and Minos: the glyph is drawn on 24
+       units with a 2-unit line and round ends and corners. -->
+  <rect x="40" y="40" width="944" height="944" rx="190" fill="#1b1b22"/>
+  <g fill="none" stroke="#7c54d6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(185,185) scale(27.25)">
+    <circle cx="12" cy="12" r="4.6"/>
+    <path d="M10.8 10.1 L14 12 L10.8 13.9 Z" fill="#7c54d6"/>
+    <path d="M17.75 7.51 A7.3 7.3 0 0 1 17.75 16.49"/>
+    <path d="M6.25 7.51 A7.3 7.3 0 0 0 6.25 16.49"/>
+    <path d="M19.19 5.05 A10 10 0 0 1 19.19 18.95"/>
+    <path d="M4.81 5.05 A10 10 0 0 0 4.81 18.95"/>
+  </g>
+</svg>

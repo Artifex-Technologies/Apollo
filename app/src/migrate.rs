@@ -1,19 +1,33 @@
 //! The app was called Huginn until 2026-11-15 (Huginn is also the name of a large open-source project, and this one is to be public
-//! one day). Its files moved with the new name: the library (`~/.local/share/yggdrasil/huginn`), the settings
-//! (`~/.config/yggdrasil/huginn.conf`), the picture cache, the downloads folder (`~/Videos/Huginn`, when it is the one the settings
-//! use) and a pinned entry in the dock.
+//! one day) and Ratatoskr until 2026-11-25 (Apollo is short, easy to remember and near the top of the app list). Its files move with
+//! the name: the library (`~/.local/share/yggdrasil/<name>`), the settings (`~/.config/yggdrasil/<name>.conf`), the picture cache,
+//! the downloads folder (`~/Videos/Huginn` or `~/Videos/Ratatoskr`, when it is the one the settings use) and a pinned entry in the
+//! dock.
 //!
-//! Every start checks (a few lookups) and moves what is still in the old place. A move is a rename, never a copy, and nothing already
+//! Every start checks (a few lookups) and moves what is still in an old place. A move is a rename, never a copy, and nothing already
 //! in the new place is overwritten: a folder in both places is merged file by file, and a file that is in both places stays in the
-//! old one (so nothing is ever lost; the report says what was kept). `ratatoskr --migrate` does only this and prints what it did.
+//! old one (so nothing is ever lost; the report says what was kept back where). When both old names have files, both are merged in,
+//! Ratatoskr's first: what Huginn still has is what the move to Ratatoskr kept back because Ratatoskr had it already, so Ratatoskr's
+//! copy is the one the app went on using, and Huginn's files fill in only what is still missing. `apollo --migrate` does only this
+//! and prints what it did.
 //!
-//! This module goes away with the `huginn` command (a link the package keeps through release 1.0.0 only) in a later release, once the
-//! machines that had Huginn have started Ratatoskr once.
+//! This module goes away with the `ratatoskr` and `huginn` commands (links the package keeps through the first release after 1.0.0)
+//! in the release after that, once the machines that had either name have started Apollo once.
 
 use std::path::{Path, PathBuf};
 
-const OLD: &str = "huginn";
-const NEW: &str = "ratatoskr";
+/// One of the app's names: as its files have it (`ratatoskr.conf`) and as its downloads folder does (`~/Videos/Ratatoskr`).
+struct Name {
+    id: &'static str,
+    title: &'static str,
+}
+
+const NEW: Name = Name { id: "apollo", title: "Apollo" };
+/// The old names, the newest first: in a merge, the first one's file is the one that moves.
+const OLD: [Name; 2] = [Name { id: "ratatoskr", title: "Ratatoskr" }, Name { id: "huginn", title: "Huginn" }];
+
+/// What `apollo --migrate` says when nothing was left under an old name.
+pub const NOTHING: &str = "nothing to move from Ratatoskr or Huginn";
 
 /// The folders the move works in (the real ones, or a test's).
 pub struct Places {
@@ -34,13 +48,15 @@ impl Places {
     }
 }
 
-/// Moves what is still under the old name; one line per thing moved or kept back (empty when there was nothing to do).
+/// Moves what is still under an old name; one line per thing moved or kept back (empty when there was nothing to do).
 pub fn run(p: &Places) -> Vec<String> {
     let mut said = vec![];
-    move_path(&p.data.join(OLD), &p.data.join(NEW), &mut said);
-    let conf = p.config.join(format!("{NEW}.conf"));
-    move_path(&p.config.join(format!("{OLD}.conf")), &conf, &mut said);
-    move_path(&p.cache.join(OLD), &p.cache.join(NEW), &mut said);
+    let conf = p.config.join(format!("{}.conf", NEW.id));
+    for old in OLD {
+        move_path(&p.data.join(old.id), &p.data.join(NEW.id), &mut said);
+        move_path(&p.config.join(format!("{}.conf", old.id)), &conf, &mut said);
+        move_path(&p.cache.join(old.id), &p.cache.join(NEW.id), &mut said);
+    }
     downloads(p, &conf, &mut said);
     dock(&p.config.join("dock"), &mut said);
     said
@@ -71,32 +87,30 @@ fn move_path(from: &Path, to: &Path, said: &mut Vec<String>) {
     }
 }
 
-/// The downloads folder: `~/Videos/Huginn` moves to `~/Videos/Ratatoskr` when the settings use it (named there, or by default), and
-/// the settings are changed to name the new one.
+/// The downloads folder: `~/Videos/Ratatoskr` and `~/Videos/Huginn` move to `~/Videos/Apollo` when the settings use them (the one
+/// named there, or both when none is: each was its own name's default), and the settings are changed to name the new one.
 fn downloads(p: &Places, conf: &Path, said: &mut Vec<String>) {
     let videos = p.home.join("Videos");
-    let (old, new) = (videos.join("Huginn"), videos.join("Ratatoskr"));
     let text = std::fs::read_to_string(conf).unwrap_or_default();
-    let named = text.lines().find_map(|l| {
+    let named: Option<PathBuf> = text.lines().find_map(|l| {
         let (k, v) = l.split('#').next().unwrap_or("").split_once('=')?;
-        (k.trim() == "folder" && !v.trim().is_empty()).then(|| v.trim().to_string())
+        let v = v.trim();
+        (k.trim() == "folder" && !v.is_empty()).then(|| v.strip_prefix("~/").map(|r| p.home.join(r)).unwrap_or_else(|| PathBuf::from(v)))
     });
-    let uses_old = match &named {
-        None => true,
-        Some(v) => v.strip_prefix("~/").map(|r| p.home.join(r)).unwrap_or_else(|| PathBuf::from(v)) == old,
-    };
-    if uses_old {
-        move_path(&old, &new, said);
+    let used: Vec<PathBuf> = OLD.iter().map(|o| videos.join(o.title)).filter(|old| named.as_ref().is_none_or(|n| n == old)).collect();
+    for old in &used {
+        move_path(old, &videos.join(NEW.title), said);
     }
-    // the settings: the old header, and the folder line once the old folder is gone (all of it moved)
-    let rename_folder = uses_old && named.is_some() && !old.exists();
+    // the settings: an old header, and the folder line once the folder it names is gone (all of it moved)
+    let rename_folder = named.is_some() && !used.is_empty() && !used.iter().any(|old| old.exists());
     let mut out: Vec<String> = text
         .lines()
         .map(|l| {
-            if l.trim_start().starts_with("# Huginn") {
-                l.replacen("# Huginn", "# Ratatoskr", 1)
+            let header = OLD.iter().map(|o| format!("# {}", o.title)).find(|h| l.trim_start().starts_with(h.as_str()));
+            if let Some(h) = header {
+                l.replacen(&h, &format!("# {}", NEW.title), 1)
             } else if rename_folder && l.split('#').next().unwrap_or("").split_once('=').is_some_and(|(k, _)| k.trim() == "folder") {
-                "folder = ~/Videos/Ratatoskr".to_string()
+                format!("folder = ~/Videos/{}", NEW.title)
             } else {
                 l.to_string()
             }
@@ -114,30 +128,34 @@ fn downloads(p: &Places, conf: &Path, said: &mut Vec<String>) {
     }
 }
 
-/// The dock's pinned apps (one desktop id per line): `huginn` becomes `ratatoskr`.
+/// The dock's pinned apps (one desktop id per line, with or without `.desktop`): an old name's pin becomes Apollo's. One pin is
+/// enough, so an old pin goes when Apollo is pinned already (by its own line, or by an old pin above it).
 fn dock(list: &Path, said: &mut Vec<String>) {
     let Ok(text) = std::fs::read_to_string(list) else { return };
+    let id = |l: &str| {
+        let l = l.trim();
+        l.strip_suffix(".desktop").unwrap_or(l).to_string()
+    };
+    let mut pinned = text.lines().any(|l| id(l) == NEW.id);
     let mut changed = false;
-    let lines: Vec<String> = text
-        .lines()
-        .map(|l| match l.trim() {
-            "huginn" => {
-                changed = true;
-                NEW.to_string()
-            }
-            "huginn.desktop" => {
-                changed = true;
-                format!("{NEW}.desktop")
-            }
-            _ => l.to_string(),
-        })
-        .collect();
+    let mut lines: Vec<String> = vec![];
+    for l in text.lines() {
+        if !OLD.iter().any(|o| id(l) == o.id) {
+            lines.push(l.to_string());
+            continue;
+        }
+        changed = true;
+        if !pinned {
+            pinned = true;
+            lines.push(if l.trim().ends_with(".desktop") { format!("{}.desktop", NEW.id) } else { NEW.id.to_string() });
+        }
+    }
     if !changed {
         return;
     }
     let out = lines.join("\n") + if text.ends_with('\n') { "\n" } else { "" };
     match std::fs::write(list, out) {
-        Ok(()) => said.push(format!("the dock's pin ({}) now opens Ratatoskr", list.display())),
+        Ok(()) => said.push(format!("the dock's pin ({}) now opens {}", list.display(), NEW.title)),
         Err(e) => said.push(format!("could not update {}: {e}", list.display())),
     }
 }
@@ -155,7 +173,7 @@ mod tests {
     }
 
     fn root(name: &str) -> (Root, Places) {
-        let r = std::env::temp_dir().join(format!("ratatoskr-migrate-{name}-{}", std::process::id()));
+        let r = std::env::temp_dir().join(format!("apollo-migrate-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&r);
         let p = Places { config: r.join("config"), data: r.join("data"), cache: r.join("cache"), home: r.join("home") };
         (Root(r), p)
@@ -170,83 +188,262 @@ mod tests {
         fs::read_to_string(path).unwrap()
     }
 
-    #[test]
-    fn library_settings_cache_and_downloads_move_once() {
-        let (_r, p) = root("all");
-        let lib = ["subscriptions.json", "history.json", "saved.json", "feed.json"];
-        for f in lib {
-            put(&p.data.join("huginn").join(f), &format!("{{\"{f}\": 1}}"));
-        }
-        put(&p.config.join("huginn.conf"), "# Huginn (its Settings page)\nquality = 720\nper_channel = 15\nfolder = ~/Videos/Huginn\n");
-        put(&p.cache.join("huginn/img/abc.jpg"), "picture");
-        put(&p.home.join("Videos/Huginn/a video.mp4"), "video");
-        put(&p.config.join("dock"), "minos\nhuginn\nagora\n");
+    fn kept(said: &[String], from: &Path, to: &Path) -> bool {
+        said.contains(&format!("kept {} ({} already exists)", from.display(), to.display()))
+    }
 
+    const LIB: [&str; 4] = ["subscriptions.json", "history.json", "saved.json", "feed.json"];
+
+    /// Everything one old name had (`id` as in its files, `title` as in its downloads folder), and its dock pin.
+    fn everything_under(p: &Places, id: &str, title: &str) {
+        for f in LIB {
+            put(&p.data.join(id).join(f), &format!("{{\"{f}\": 1}}"));
+        }
+        put(
+            &p.config.join(format!("{id}.conf")),
+            &format!("# {title} (its Settings page)\nquality = 720\nper_channel = 15\nfolder = ~/Videos/{title}\n"),
+        );
+        put(&p.cache.join(id).join("img/abc.jpg"), "picture");
+        put(&p.home.join("Videos").join(title).join("a video.mp4"), "video");
+        put(&p.config.join("dock"), &format!("minos\n{id}\nagora\n"));
+    }
+
+    /// All of it is under Apollo now, and nothing is left under the old name.
+    fn all_moved_from(p: &Places, id: &str, title: &str) {
+        for f in LIB {
+            assert_eq!(read(&p.data.join("apollo").join(f)), format!("{{\"{f}\": 1}}"));
+        }
+        assert!(!p.data.join(id).exists());
+        assert_eq!(
+            read(&p.config.join("apollo.conf")),
+            "# Apollo (its Settings page)\nquality = 720\nper_channel = 15\nfolder = ~/Videos/Apollo\n"
+        );
+        assert!(!p.config.join(format!("{id}.conf")).exists());
+        assert_eq!(read(&p.cache.join("apollo/img/abc.jpg")), "picture");
+        assert!(!p.cache.join(id).exists());
+        assert_eq!(read(&p.home.join("Videos/Apollo/a video.mp4")), "video");
+        assert!(!p.home.join("Videos").join(title).exists());
+        assert_eq!(read(&p.config.join("dock")), "minos\napollo\nagora\n");
+    }
+
+    #[test]
+    fn only_ratatoskr_moves_once() {
+        let (_r, p) = root("ratatoskr");
+        everything_under(&p, "ratatoskr", "Ratatoskr");
         let said = run(&p);
         assert!(!said.is_empty());
-        for f in lib {
-            assert_eq!(read(&p.data.join("ratatoskr").join(f)), format!("{{\"{f}\": 1}}"));
-        }
-        assert!(!p.data.join("huginn").exists());
-        assert_eq!(
-            read(&p.config.join("ratatoskr.conf")),
-            "# Ratatoskr (its Settings page)\nquality = 720\nper_channel = 15\nfolder = ~/Videos/Ratatoskr\n"
-        );
-        assert!(!p.config.join("huginn.conf").exists());
-        assert_eq!(read(&p.cache.join("ratatoskr/img/abc.jpg")), "picture");
-        assert!(!p.cache.join("huginn").exists());
-        assert_eq!(read(&p.home.join("Videos/Ratatoskr/a video.mp4")), "video");
-        assert!(!p.home.join("Videos/Huginn").exists());
-        assert_eq!(read(&p.config.join("dock")), "minos\nratatoskr\nagora\n");
+        all_moved_from(&p, "ratatoskr", "Ratatoskr");
 
         // a second start finds nothing to do and changes nothing
         assert!(run(&p).is_empty(), "{:?}", run(&p));
-        assert_eq!(read(&p.data.join("ratatoskr/subscriptions.json")), "{\"subscriptions.json\": 1}");
+        all_moved_from(&p, "ratatoskr", "Ratatoskr");
+    }
+
+    #[test]
+    fn only_huginn_moves_once() {
+        let (_r, p) = root("huginn");
+        everything_under(&p, "huginn", "Huginn");
+        let said = run(&p);
+        assert!(!said.is_empty());
+        all_moved_from(&p, "huginn", "Huginn");
+
+        assert!(run(&p).is_empty(), "{:?}", run(&p));
+        all_moved_from(&p, "huginn", "Huginn");
+    }
+
+    #[test]
+    fn both_old_names_merge_in_with_ratatoskrs_files_first() {
+        let (_r, p) = root("both");
+        // what the move to Ratatoskr kept back: Huginn's subscriptions, settings and a picture Ratatoskr had already
+        put(&p.data.join("ratatoskr/subscriptions.json"), "ratatoskr's subscriptions");
+        put(&p.data.join("ratatoskr/history.json"), "ratatoskr's history");
+        put(&p.data.join("huginn/subscriptions.json"), "huginn's subscriptions");
+        put(&p.data.join("huginn/saved.json"), "huginn's saved videos");
+        put(
+            &p.config.join("ratatoskr.conf"),
+            "# Ratatoskr (its Settings page)\nquality = 1080\nper_channel = 20\nfolder = ~/Videos/Ratatoskr\n",
+        );
+        put(&p.config.join("huginn.conf"), "# Huginn (its Settings page)\nquality = 480\nper_channel = 15\nfolder = ~/Videos/Huginn\n");
+        put(&p.cache.join("ratatoskr/img/a.jpg"), "ratatoskr's a");
+        put(&p.cache.join("huginn/img/a.jpg"), "huginn's a");
+        put(&p.cache.join("huginn/img/b.jpg"), "huginn's b");
+        put(&p.home.join("Videos/Ratatoskr/new.mp4"), "video");
+        put(&p.home.join("Videos/Huginn/old.mp4"), "old video");
+        put(&p.config.join("dock"), "minos\nhuginn.desktop\nratatoskr\nagora\n");
+
+        let said = run(&p);
+        let (data, cache) = (&p.data, &p.cache);
+        assert_eq!(read(&data.join("apollo/subscriptions.json")), "ratatoskr's subscriptions");
+        assert_eq!(read(&data.join("apollo/history.json")), "ratatoskr's history");
+        assert_eq!(read(&data.join("apollo/saved.json")), "huginn's saved videos");
+        assert!(!data.join("ratatoskr").exists());
+        // Huginn's copy of what Ratatoskr had stays where it was, and the report says so
+        assert_eq!(read(&data.join("huginn/subscriptions.json")), "huginn's subscriptions");
+        assert!(!data.join("huginn/saved.json").exists());
+        assert!(kept(&said, &data.join("huginn/subscriptions.json"), &data.join("apollo/subscriptions.json")), "{said:?}");
+
+        // Ratatoskr's settings, the ones in use, with the new header and folder; Huginn's stay back
+        assert_eq!(
+            read(&p.config.join("apollo.conf")),
+            "# Apollo (its Settings page)\nquality = 1080\nper_channel = 20\nfolder = ~/Videos/Apollo\n"
+        );
+        assert!(!p.config.join("ratatoskr.conf").exists());
+        assert_eq!(
+            read(&p.config.join("huginn.conf")),
+            "# Huginn (its Settings page)\nquality = 480\nper_channel = 15\nfolder = ~/Videos/Huginn\n"
+        );
+        assert!(kept(&said, &p.config.join("huginn.conf"), &p.config.join("apollo.conf")), "{said:?}");
+
+        assert_eq!(read(&cache.join("apollo/img/a.jpg")), "ratatoskr's a");
+        assert_eq!(read(&cache.join("apollo/img/b.jpg")), "huginn's b");
+        assert_eq!(read(&cache.join("huginn/img/a.jpg")), "huginn's a");
+        assert!(kept(&said, &cache.join("huginn/img/a.jpg"), &cache.join("apollo/img/a.jpg")), "{said:?}");
+
+        // the settings used Ratatoskr's downloads folder, so only that one moves
+        assert_eq!(read(&p.home.join("Videos/Apollo/new.mp4")), "video");
+        assert!(!p.home.join("Videos/Ratatoskr").exists());
+        assert_eq!(read(&p.home.join("Videos/Huginn/old.mp4")), "old video");
+
+        // one pin for Apollo, where the first old one was
+        assert_eq!(read(&p.config.join("dock")), "minos\napollo.desktop\nagora\n");
+
+        // later starts only say again what is still kept back
+        let again = run(&p);
+        assert!(again.iter().all(|s| s.starts_with("kept ")), "{again:?}");
+        assert_eq!(again.len(), 3, "{again:?}");
+        assert_eq!(read(&data.join("apollo/subscriptions.json")), "ratatoskr's subscriptions");
+    }
+
+    #[test]
+    fn both_old_names_and_some_already_in_apollo() {
+        let (_r, p) = root("both-and-apollo");
+        put(&p.data.join("apollo/history.json"), "apollo's history");
+        put(&p.data.join("ratatoskr/history.json"), "ratatoskr's history");
+        put(&p.data.join("ratatoskr/subscriptions.json"), "ratatoskr's subscriptions");
+        put(&p.data.join("huginn/subscriptions.json"), "huginn's subscriptions");
+        put(&p.data.join("huginn/saved.json"), "huginn's saved videos");
+        put(&p.config.join("apollo.conf"), "# Apollo (its Settings page)\nquality = 720\nper_channel = 15\nfolder = ~/Videos/Apollo\n");
+        put(
+            &p.config.join("ratatoskr.conf"),
+            "# Ratatoskr (its Settings page)\nquality = 1080\nper_channel = 15\nfolder = ~/Videos/Ratatoskr\n",
+        );
+        put(&p.home.join("Videos/Ratatoskr/x.mp4"), "video");
+        put(&p.config.join("dock"), "apollo\nminos\nratatoskr\n");
+
+        let said = run(&p);
+        let data = &p.data;
+        assert_eq!(read(&data.join("apollo/history.json")), "apollo's history");
+        assert_eq!(read(&data.join("apollo/subscriptions.json")), "ratatoskr's subscriptions");
+        assert_eq!(read(&data.join("apollo/saved.json")), "huginn's saved videos");
+        assert_eq!(read(&data.join("ratatoskr/history.json")), "ratatoskr's history");
+        assert_eq!(read(&data.join("huginn/subscriptions.json")), "huginn's subscriptions");
+        assert!(!data.join("ratatoskr/subscriptions.json").exists());
+        assert!(!data.join("huginn/saved.json").exists());
+        assert!(kept(&said, &data.join("ratatoskr/history.json"), &data.join("apollo/history.json")), "{said:?}");
+        assert!(kept(&said, &data.join("huginn/subscriptions.json"), &data.join("apollo/subscriptions.json")), "{said:?}");
+
+        // Apollo's own settings stay as they are, and they do not use the old downloads folder
+        assert_eq!(
+            read(&p.config.join("apollo.conf")),
+            "# Apollo (its Settings page)\nquality = 720\nper_channel = 15\nfolder = ~/Videos/Apollo\n"
+        );
+        assert!(kept(&said, &p.config.join("ratatoskr.conf"), &p.config.join("apollo.conf")), "{said:?}");
+        assert_eq!(read(&p.home.join("Videos/Ratatoskr/x.mp4")), "video");
+        assert!(!p.home.join("Videos/Apollo").exists());
+
+        // Apollo was pinned already: the old pin goes
+        assert_eq!(read(&p.config.join("dock")), "apollo\nminos\n");
+    }
+
+    #[test]
+    fn a_file_in_all_three_places_stays_in_each() {
+        let (_r, p) = root("three");
+        for (id, title) in [("apollo", "Apollo"), ("ratatoskr", "Ratatoskr"), ("huginn", "Huginn")] {
+            put(&p.data.join(id).join("subscriptions.json"), id);
+            put(&p.config.join(format!("{id}.conf")), &format!("# {title} (its Settings page)\nquality = 720\n"));
+            put(&p.cache.join(id).join("img/a.jpg"), id);
+            put(&p.home.join("Videos").join(title).join("a.mp4"), id);
+        }
+        let said = run(&p);
+        for (id, title) in [("apollo", "Apollo"), ("ratatoskr", "Ratatoskr"), ("huginn", "Huginn")] {
+            assert_eq!(read(&p.data.join(id).join("subscriptions.json")), id);
+            assert_eq!(read(&p.cache.join(id).join("img/a.jpg")), id);
+            assert_eq!(read(&p.home.join("Videos").join(title).join("a.mp4")), id);
+            assert_eq!(read(&p.config.join(format!("{id}.conf"))), format!("# {title} (its Settings page)\nquality = 720\n"));
+        }
+        for old in ["ratatoskr", "huginn"] {
+            let (from, to) = (p.data.join(old).join("subscriptions.json"), p.data.join("apollo/subscriptions.json"));
+            assert!(kept(&said, &from, &to), "{said:?}");
+            assert!(kept(&said, &p.config.join(format!("{old}.conf")), &p.config.join("apollo.conf")), "{said:?}");
+            assert!(kept(&said, &p.cache.join(old).join("img/a.jpg"), &p.cache.join("apollo/img/a.jpg")), "{said:?}");
+        }
+        // Apollo's settings name no folder, so both old defaults are used: each video stays back too
+        for (from, to) in [("Videos/Ratatoskr/a.mp4", "Videos/Apollo/a.mp4"), ("Videos/Huginn/a.mp4", "Videos/Apollo/a.mp4")] {
+            assert!(kept(&said, &p.home.join(from), &p.home.join(to)), "{said:?}");
+        }
+        assert_eq!(said.len(), 8, "{said:?}");
     }
 
     #[test]
     fn nothing_in_the_new_place_is_replaced() {
         let (_r, p) = root("merge");
-        put(&p.data.join("huginn/subscriptions.json"), "old subscriptions");
-        put(&p.data.join("huginn/history.json"), "old history");
-        put(&p.data.join("ratatoskr/history.json"), "new history");
+        put(&p.data.join("ratatoskr/subscriptions.json"), "old subscriptions");
+        put(&p.data.join("ratatoskr/history.json"), "old history");
+        put(&p.data.join("apollo/history.json"), "new history");
         let said = run(&p);
-        assert_eq!(read(&p.data.join("ratatoskr/subscriptions.json")), "old subscriptions");
-        assert_eq!(read(&p.data.join("ratatoskr/history.json")), "new history");
+        assert_eq!(read(&p.data.join("apollo/subscriptions.json")), "old subscriptions");
+        assert_eq!(read(&p.data.join("apollo/history.json")), "new history");
         // the one in both places stays in the old folder, which stays
-        assert_eq!(read(&p.data.join("huginn/history.json")), "old history");
-        assert!(!p.data.join("huginn/subscriptions.json").exists());
+        assert_eq!(read(&p.data.join("ratatoskr/history.json")), "old history");
+        assert!(!p.data.join("ratatoskr/subscriptions.json").exists());
         assert!(said.iter().any(|s| s.starts_with("kept")), "{said:?}");
     }
 
     #[test]
     fn a_downloads_folder_chosen_elsewhere_stays() {
         let (_r, p) = root("folder");
-        put(&p.config.join("huginn.conf"), "# Huginn (its Settings page)\nquality = 1080\nper_channel = 15\nfolder = /media/videos\n");
-        put(&p.home.join("Videos/Huginn/x.mp4"), "video");
+        put(
+            &p.config.join("ratatoskr.conf"),
+            "# Ratatoskr (its Settings page)\nquality = 1080\nper_channel = 15\nfolder = /media/videos\n",
+        );
+        put(&p.home.join("Videos/Ratatoskr/x.mp4"), "video");
+        put(&p.home.join("Videos/Huginn/y.mp4"), "video");
         run(&p);
         assert_eq!(
-            read(&p.config.join("ratatoskr.conf")),
-            "# Ratatoskr (its Settings page)\nquality = 1080\nper_channel = 15\nfolder = /media/videos\n"
+            read(&p.config.join("apollo.conf")),
+            "# Apollo (its Settings page)\nquality = 1080\nper_channel = 15\nfolder = /media/videos\n"
         );
-        assert!(p.home.join("Videos/Huginn/x.mp4").exists());
-        assert!(!p.home.join("Videos/Ratatoskr").exists());
+        assert!(p.home.join("Videos/Ratatoskr/x.mp4").exists());
+        assert!(p.home.join("Videos/Huginn/y.mp4").exists());
+        assert!(!p.home.join("Videos/Apollo").exists());
     }
 
     #[test]
-    fn without_settings_the_default_downloads_folder_moves() {
+    fn without_settings_both_default_downloads_folders_move() {
         let (_r, p) = root("default");
-        put(&p.home.join("Videos/Huginn/x.mp4"), "video");
-        run(&p);
-        assert_eq!(read(&p.home.join("Videos/Ratatoskr/x.mp4")), "video");
-        assert!(!p.config.join("ratatoskr.conf").exists());
+        put(&p.home.join("Videos/Ratatoskr/x.mp4"), "ratatoskr's x");
+        put(&p.home.join("Videos/Ratatoskr/both.mp4"), "ratatoskr's both");
+        put(&p.home.join("Videos/Huginn/y.mp4"), "huginn's y");
+        put(&p.home.join("Videos/Huginn/both.mp4"), "huginn's both");
+        let said = run(&p);
+        assert_eq!(read(&p.home.join("Videos/Apollo/x.mp4")), "ratatoskr's x");
+        assert_eq!(read(&p.home.join("Videos/Apollo/y.mp4")), "huginn's y");
+        assert_eq!(read(&p.home.join("Videos/Apollo/both.mp4")), "ratatoskr's both");
+        assert!(!p.home.join("Videos/Ratatoskr").exists());
+        assert_eq!(read(&p.home.join("Videos/Huginn/both.mp4")), "huginn's both");
+        assert!(kept(&said, &p.home.join("Videos/Huginn/both.mp4"), &p.home.join("Videos/Apollo/both.mp4")), "{said:?}");
+        assert!(!p.config.join("apollo.conf").exists());
     }
 
     #[test]
     fn nothing_old_nothing_done() {
         let (_r, p) = root("none");
-        put(&p.config.join("dock"), "minos\nhuginn-helper\n");
+        put(&p.config.join("dock"), "minos\nhuginn-helper\nratatoskr-old.desktop\napollo\n");
+        put(&p.data.join("apollo/history.json"), "history");
+        put(&p.config.join("apollo.conf"), "# Apollo (its Settings page)\nfolder = ~/Videos/Apollo\n");
         assert!(run(&p).is_empty());
-        assert_eq!(read(&p.config.join("dock")), "minos\nhuginn-helper\n");
+        assert_eq!(read(&p.config.join("dock")), "minos\nhuginn-helper\nratatoskr-old.desktop\napollo\n");
+        assert_eq!(read(&p.data.join("apollo/history.json")), "history");
+        assert_eq!(read(&p.config.join("apollo.conf")), "# Apollo (its Settings page)\nfolder = ~/Videos/Apollo\n");
     }
 }

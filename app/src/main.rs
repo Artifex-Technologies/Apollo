@@ -1,9 +1,9 @@
-//! Ratatoskr: videos without an account, in Yggdrasil's look (laid out like Agora). Home is the newest from your subscriptions; search,
+//! Apollo: videos without an account, in Yggdrasil's look (laid out like Agora). Home is the newest from your subscriptions; search,
 //! channels, saved videos, history and downloads; videos play in yggdrasil-player. Everything you keep (subscriptions, history,
-//! saved videos) stays on this computer (~/.local/share/yggdrasil/ratatoskr); the videos come through yt-dlp (ratatoskr-core).
+//! saved videos) stays on this computer (~/.local/share/yggdrasil/apollo); the videos come through yt-dlp (apollo-core).
 //!
-//! Named after Ratatoskr, the squirrel that runs up and down Yggdrasil carrying messages. Called Huginn until 2026-11-15 (`migrate`
-//! moves its files from the old name).
+//! Named Apollo on 2026-11-25: short, easy to remember and near the top of the app list. `migrate` moves the files of its earlier
+//! names to this one.
 
 mod jobs;
 mod migrate;
@@ -15,12 +15,12 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
+use apollo_core::library::Library;
+use apollo_core::model::{count_text, Channel, Details, Video};
+use apollo_core::ytdlp::YtDlp;
+use apollo_core::{import, Extractor};
 use eframe::egui::{self, vec2, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, Rect, RichText, Sense, Stroke};
 use jobs::{DlState, Download, Msg, Pictures};
-use ratatoskr_core::library::Library;
-use ratatoskr_core::model::{count_text, Channel, Details, Video};
-use ratatoskr_core::ytdlp::YtDlp;
-use ratatoskr_core::{import, Extractor};
 use theme::Palette;
 use widgets::{columns, texture, video_card, CardClick, Tex};
 use yggdrasil_ui::{chrome, theme};
@@ -38,7 +38,7 @@ enum Page {
     Settings,
 }
 
-/// ~/.config/yggdrasil/ratatoskr.conf: `quality = 1080`, `per_channel = 15`, `folder = ~/Videos/Ratatoskr`.
+/// ~/.config/yggdrasil/apollo.conf: `quality = 1080`, `per_channel = 15`, `folder = ~/Videos/Apollo`.
 #[derive(Clone, Debug, PartialEq)]
 struct Conf {
     quality: u32,
@@ -49,13 +49,13 @@ struct Conf {
 impl Default for Conf {
     fn default() -> Self {
         let videos = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Videos");
-        Conf { quality: 1080, per_channel: 15, folder: videos.join("Ratatoskr") }
+        Conf { quality: 1080, per_channel: 15, folder: videos.join("Apollo") }
     }
 }
 
 impl Conf {
     fn path() -> PathBuf {
-        yggdrasil_conf::dirs::config().join("ratatoskr.conf")
+        yggdrasil_conf::dirs::config().join("apollo.conf")
     }
 
     fn parse(t: &str) -> Conf {
@@ -87,7 +87,7 @@ impl Conf {
         let _ = std::fs::create_dir_all(Self::path().parent().unwrap_or(&home));
         let _ = std::fs::write(
             Self::path(),
-            format!("# Ratatoskr (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel),
+            format!("# Apollo (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel),
         );
     }
 }
@@ -146,11 +146,11 @@ fn video_id_in(link: &str) -> Option<String> {
         .or_else(|| l.split_once("/shorts/").map(|(_, r)| r))
         .or_else(|| l.split_once("/live/").map(|(_, r)| r))?;
     let id: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    ratatoskr_core::model::valid_video_id(&id).then_some(id)
+    apollo_core::model::valid_video_id(&id).then_some(id)
 }
 
 fn library_dir() -> PathBuf {
-    yggdrasil_conf::dirs::data().join("ratatoskr")
+    yggdrasil_conf::dirs::data().join("apollo")
 }
 
 impl App {
@@ -191,7 +191,7 @@ impl App {
             muted: false,
             start_mini: false,
         };
-        // `ratatoskr --search WORDS` or `ratatoskr LINK` (a YouTube video or channel link) opens on it
+        // `apollo --search WORDS` or `apollo LINK` (a YouTube video or channel link) opens on it
         let mut args: Vec<String> = std::env::args().skip(1).collect();
         // `--mute`: start with the sound off
         if args.iter().any(|a| a == "--mute") {
@@ -212,7 +212,7 @@ impl App {
                     let v = Video { id, ..Default::default() };
                     app.open_video(&v, ctx);
                     app.back = vec![Page::Home];
-                    // `--play`: start it at once (a browser's "open in Ratatoskr"); `--mini`: in the small player, on Home
+                    // `--play`: start it at once (a browser's "open in Apollo"); `--mini`: in the small player, on Home
                     if args.iter().any(|a| a == "--play" || a == "--mini") {
                         app.play(&v, false, None, ctx);
                     }
@@ -225,7 +225,7 @@ impl App {
             None => {}
         }
         // a feed older than half an hour is refreshed when the window opens
-        if ytdlp_ok && !app.lib.subscriptions.is_empty() && ratatoskr_core::library::now().saturating_sub(app.lib.refreshed) > 1800 {
+        if ytdlp_ok && !app.lib.subscriptions.is_empty() && apollo_core::library::now().saturating_sub(app.lib.refreshed) > 1800 {
             app.refresh(ctx);
         }
         app
@@ -304,7 +304,7 @@ impl App {
                     );
                 }
                 Msg::FeedChannel(c, vids, done, total) => {
-                    self.lib.merge_channel(&c, vids, ratatoskr_core::library::now());
+                    self.lib.merge_channel(&c, vids, apollo_core::library::now());
                     self.refreshing = Some((done, total));
                 }
                 Msg::FeedFailed(e, done, total) => {
@@ -313,7 +313,7 @@ impl App {
                 }
                 Msg::FeedDone => {
                     self.refreshing = None;
-                    self.lib.refreshed = ratatoskr_core::library::now();
+                    self.lib.refreshed = apollo_core::library::now();
                     let _ = self.lib.save();
                 }
                 Msg::Played(r) => {
@@ -557,7 +557,7 @@ impl App {
             // its videos join the feed at once
             if let Some(Loading::Ready((ch, vids))) = self.channels.get(&c.id) {
                 let (ch, vids) = (ch.clone(), vids.clone());
-                self.lib.merge_channel(&ch, vids.into_iter().take(self.conf.per_channel).collect(), ratatoskr_core::library::now());
+                self.lib.merge_channel(&ch, vids.into_iter().take(self.conf.per_channel).collect(), apollo_core::library::now());
             } else {
                 let (x, tx, cid, per) = (self.x.clone(), self.tx.clone(), c.id.clone(), self.conf.per_channel);
                 let ctx = ctx.clone();
@@ -690,7 +690,7 @@ impl App {
         self.heading(ui, "Home");
         if !self.ytdlp_ok {
             ui.label(
-                RichText::new("yt-dlp is not installed, so Ratatoskr cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).")
+                RichText::new("yt-dlp is not installed, so Apollo cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).")
                     .color(self.pal.red),
             );
             return;
@@ -775,7 +775,7 @@ impl App {
                 ui.spinner();
                 ui.label(RichText::new(format!("{d} of {t}")).color(self.pal.dim));
             } else if self.lib.refreshed > 0 {
-                let mins = ratatoskr_core::library::now().saturating_sub(self.lib.refreshed) / 60;
+                let mins = apollo_core::library::now().saturating_sub(self.lib.refreshed) / 60;
                 ui.label(
                     RichText::new(if mins < 1 { "Refreshed just now".to_string() } else { format!("Refreshed {mins} min ago") })
                         .color(self.pal.dim),
@@ -1206,9 +1206,8 @@ impl App {
             self.conf = c;
         }
         self.section(ui, "Your subscriptions elsewhere");
-        if ui.button("Export for NewPipe").on_hover_text("Writes ratatoskr-subscriptions.json into Downloads: NewPipe imports it").clicked()
-        {
-            let p = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads").join("ratatoskr-subscriptions.json");
+        if ui.button("Export for NewPipe").on_hover_text("Writes apollo-subscriptions.json into Downloads: NewPipe imports it").clicked() {
+            let p = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads").join("apollo-subscriptions.json");
             self.note = match std::fs::write(&p, import::to_newpipe(&self.lib.subscriptions)) {
                 Ok(()) => format!("Written: {}", p.display()),
                 Err(e) => format!("{}: {e}", p.display()),
@@ -1222,7 +1221,7 @@ impl App {
         }
         self.status_line(ui);
         self.section(ui, "About");
-        ui.label(RichText::new("Videos come through yt-dlp; nothing about you leaves this computer except what YouTube sees of any viewer. Your subscriptions, history and saved videos are kept in ~/.local/share/yggdrasil/ratatoskr.").color(self.pal.dim));
+        ui.label(RichText::new("Videos come through yt-dlp; nothing about you leaves this computer except what YouTube sees of any viewer. Your subscriptions, history and saved videos are kept in ~/.local/share/yggdrasil/apollo.").color(self.pal.dim));
     }
 }
 
@@ -1395,15 +1394,15 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
-    // the files of the app's old name (Huginn) move to the new one before anything reads them
+    // the files of the app's earlier names move to the new one before anything reads them
     let said = migrate::run(&migrate::Places::here());
     for line in &said {
-        eprintln!("ratatoskr: {line}");
+        eprintln!("apollo: {line}");
     }
     // `--migrate`: only that, then say where the library is
     if std::env::args().skip(1).any(|a| a == "--migrate") {
         if said.is_empty() {
-            println!("nothing to move from Huginn");
+            println!("{}", migrate::NOTHING);
         }
         println!("library: {}", library_dir().display());
         return Ok(());
@@ -1412,13 +1411,13 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1240.0, 800.0])
             .with_min_inner_size([760.0, 480.0])
-            .with_title("Ratatoskr")
-            .with_app_id("ratatoskr")
+            .with_title("Apollo")
+            .with_app_id("apollo")
             .with_decorations(false),
         ..Default::default()
     };
     eframe::run_native(
-        "Ratatoskr",
+        "Apollo",
         options,
         Box::new(|cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);

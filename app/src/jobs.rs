@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 
+use apollo_core::model::{valid_video_id, Channel, Details, Video};
 use eframe::egui;
-use ratatoskr_core::model::{valid_video_id, Channel, Details, Video};
 
 pub enum Msg {
     Image(String, Option<PathBuf>),
@@ -43,7 +43,7 @@ pub fn picture_host_ok(url: &str) -> bool {
 }
 
 pub fn cache_dir() -> PathBuf {
-    yggdrasil_conf::dirs::cache().join("ratatoskr")
+    yggdrasil_conf::dirs::cache().join("apollo")
 }
 
 /// Downloads a picture into the cache (size-limited); its path. The same picture is fetched once.
@@ -140,7 +140,7 @@ pub fn spawn(tx: &Sender<Msg>, ctx: &egui::Context, f: impl FnOnce() -> Msg + Se
 /// Starts yggdrasil-player on the video's streams (from `start` seconds).
 /// What the player is given for the picture and the sound: `ytdlp:` sources (yt-dlp fetches them; see yggdrasil-player's relay),
 /// or the addresses themselves when yt-dlp's format names or sizes are missing.
-pub fn sources(s: &ratatoskr_core::model::Streams) -> (Option<String>, Option<String>) {
+pub fn sources(s: &apollo_core::model::Streams) -> (Option<String>, Option<String>) {
     use yggdrasil_player::relay;
     let one = |url: &Option<String>, format: &Option<String>, size: Option<u64>| {
         let url = url.as_ref()?;
@@ -203,7 +203,7 @@ pub fn download(v: &Video, audio_only: bool, height: u32, folder: &Path, ctx: &e
     let (job, ctx, folder, id) = (d.clone(), ctx.clone(), folder.to_path_buf(), v.id.clone());
     std::thread::spawn(move || {
         let _ = std::fs::create_dir_all(&folder);
-        let fmt = if audio_only { "ba[ext=m4a]/ba".to_string() } else { ratatoskr_core::ytdlp::format_for(height) };
+        let fmt = if audio_only { "ba[ext=m4a]/ba".to_string() } else { apollo_core::ytdlp::format_for(height) };
         let out = folder.join("%(title).150B [%(id)s].%(ext)s");
         let child = std::process::Command::new("yt-dlp")
             .args(["--no-warnings", "--ignore-config", "--newline", "--no-playlist", "-f", &fmt, "-o"])
