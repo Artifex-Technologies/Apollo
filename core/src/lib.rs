@@ -1,4 +1,4 @@
-//! Ratatoskr's core: everything that is not the window. Videos and channels (`model`), the user's library on this device (`library`:
+//! Apollo's core: everything that is not the window. Videos and channels (`model`), the user's library on this device (`library`:
 //! subscriptions without an account, the feed, history, saved videos), bringing subscriptions from NewPipe, FreeTube, OpenTubeX and
 //! Google Takeout (`import`), and the extractors behind one small interface (`Extractor`).
 //!

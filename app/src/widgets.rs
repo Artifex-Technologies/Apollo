@@ -1,8 +1,8 @@
 //! Drawing: video cards (a 16:9 picture, the length on it, the title in two lines, the channel and the views), the big card at the
 //! top of Home (Agora's: the picture with a dark band from the left where the text is), and the small helpers they share.
 
+use apollo_core::model::{count_text, duration_text, Video};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke};
-use ratatoskr_core::model::{count_text, duration_text, Video};
 use yggdrasil_ui::theme::Palette;
 
 /// A picture that is ready to draw (from the thumbnail cache), or None while it loads.

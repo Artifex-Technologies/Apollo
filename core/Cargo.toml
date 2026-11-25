@@ -1,8 +1,8 @@
 [package]
-name = "ratatoskr-core"
+name = "apollo-core"
 version = "0.1.0"
 edition = "2021"
-description = "Ratatoskr's core: videos, channels, the library (subscriptions, history, playlists) and the extractors, without any UI"
+description = "Apollo's core: videos, channels, the library (subscriptions, history, playlists) and the extractors, without any UI"
 license = "MPL-2.0"
 
 [dependencies]
