@@ -17,7 +17,6 @@
 use std::path::{Path, PathBuf};
 
 /// One of the app's names: as its files have it (`ratatoskr.conf`) and as its downloads folder does (`~/Videos/Ratatoskr`).
-#[derive(Clone, Copy)]
 struct Name {
     id: &'static str,
     title: &'static str,
