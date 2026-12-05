@@ -3,13 +3,15 @@
 //! Google Takeout (`import`), and the extractors behind one small interface (`Extractor`).
 //!
 //! Extractors: `ytdlp` runs yt-dlp (the desktop). The interface is all the app uses, so another one (Invidious's API, or a native
-//! one) can take its place without the app changing; iOS cannot run yt-dlp and will need one of those.
+//! one) can take its place without the app changing; iOS cannot run yt-dlp and will need one of those. The subscriptions feed comes
+//! first from each channel's RSS feed (`rss`, plain HTTPS, so iOS can use it as it is), with the extractor behind it.
 //!
 //! Never here: a UI, a desktop-only path, an account, anything sent anywhere but to the extractor's own source.
 
 pub mod import;
 pub mod library;
 pub mod model;
+pub mod rss;
 pub mod ytdlp;
 
 use model::{Channel, Details, Video};
@@ -40,6 +42,12 @@ pub trait Extractor: Send + Sync {
     fn search_channels(&self, _query: &str, _limit: usize) -> Result<Vec<Channel>, Error> {
         Ok(vec![])
     }
+}
+
+/// Where the subscriptions feed comes from first: a channel's latest uploads, with their publish times (`rss::Rss`).
+pub trait Uploads: Send + Sync {
+    /// The channel and its latest `limit` uploads, newest first.
+    fn uploads(&self, channel_id: &str, limit: usize) -> Result<(Channel, Vec<Video>), Error>;
 }
 
 /// Letters and digits only, lowercase: "Linus Tech Tips" and "linustechtips" are the same name.

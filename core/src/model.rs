@@ -12,8 +12,11 @@ pub struct Video {
     /// Seconds; None for a live stream or when not known.
     pub duration: Option<u64>,
     pub views: Option<u64>,
-    /// Upload date as YYYYMMDD, when known (a channel listing does not say).
+    /// Upload date as YYYYMMDD, when known (a channel's RSS feed and a video's page say; yt-dlp's channel listing does not).
     pub published: Option<String>,
+    /// The exact upload time (unix seconds), when known: a channel's RSS feed gives it, and the feed is newest-first by it.
+    #[serde(default)]
+    pub published_at: Option<u64>,
     pub thumbnail: Option<String>,
     #[serde(default)]
     pub live: bool,
