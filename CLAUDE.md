@@ -1,6 +1,6 @@
 # Apollo: notes for Claude Code
 
-Push every commit as you make it; don't ask me first. Before pushing, check the diff names no host name, network address, SSID,
+Work lands through pull requests: one per finished item, on a branch named after its ID, merged with a merge commit once CI is green (`gh pr merge --merge --delete-branch`); don't ask me first. Small doc fixes may go straight to main. Before pushing, check the diff names no host name, network address, SSID,
 MAC address, account, cookie or token.
 
 - This repository is **private** (2026-11-08: the app, under its first name, moved out of the public Yggdrasil repository; its
