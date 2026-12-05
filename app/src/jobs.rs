@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 
+use apollo_core::library::Fetched;
 use apollo_core::model::{valid_video_id, Channel, Details, Video};
 use eframe::egui;
 
@@ -17,10 +18,11 @@ pub enum Msg {
     /// Boxed: a video's details are far larger than the other messages.
     Details(String, Result<Box<Details>, String>),
     Channel(String, Result<(Channel, Vec<Video>), String>),
-    /// One subscription's latest videos during a refresh, then (done, total)
-    FeedChannel(Channel, Vec<Video>, usize, usize),
-    FeedFailed(String, usize, usize),
-    FeedDone,
+    /// How far a refresh of the feed is: (done, total) channels
+    FeedProgress(usize, usize),
+    /// The latest videos of the channels asked for, merged into the feed at once: every subscription's at the end of a refresh
+    /// (true), or a new subscription's (false)
+    FeedDone(Vec<Fetched>, bool),
     /// Playback started, or why not
     Played(Result<String, String>),
 }

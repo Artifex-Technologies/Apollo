@@ -167,6 +167,7 @@ pub fn parse_video(e: &Value) -> Option<Video> {
         duration: u(e, "duration"),
         views: u(e, "view_count"),
         published: e.get("upload_date").and_then(Value::as_str).map(str::to_string),
+        published_at: u(e, "timestamp"),
         thumbnail: thumbnail(e, &id),
         live: matches!(e.get("live_status").and_then(Value::as_str), Some("is_live")),
         id,

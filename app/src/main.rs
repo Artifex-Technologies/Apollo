@@ -15,8 +15,9 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use apollo_core::library::Library;
+use apollo_core::library::{self, Library};
 use apollo_core::model::{count_text, Channel, Details, Video};
+use apollo_core::rss::Rss;
 use apollo_core::ytdlp::YtDlp;
 use apollo_core::{import, Extractor};
 use eframe::egui::{self, vec2, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, Rect, RichText, Sense, Stroke};
@@ -37,6 +38,9 @@ enum Page {
     Channel(String),
     Settings,
 }
+
+/// Videos per channel in the feed: a channel's RSS feed lists its latest 15.
+const PER_CHANNEL: std::ops::RangeInclusive<usize> = 5..=15;
 
 /// ~/.config/yggdrasil/apollo.conf: `quality = 1080`, `per_channel = 15`, `folder = ~/Videos/Apollo`.
 #[derive(Clone, Debug, PartialEq)]
@@ -65,7 +69,7 @@ impl Conf {
                 Some(("quality", v)) => {
                     c.quality = v.parse().ok().filter(|q| [360, 480, 720, 1080, 1440, 2160].contains(q)).unwrap_or(c.quality)
                 }
-                Some(("per_channel", v)) => c.per_channel = v.parse().ok().filter(|n| (5..=60).contains(n)).unwrap_or(c.per_channel),
+                Some(("per_channel", v)) => c.per_channel = v.parse().ok().filter(|n| PER_CHANNEL.contains(n)).unwrap_or(c.per_channel),
                 Some(("folder", v)) if !v.is_empty() => {
                     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
                     c.folder = v.strip_prefix("~/").map(|r| home.join(r)).unwrap_or_else(|| PathBuf::from(v));
@@ -106,6 +110,8 @@ struct App {
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     x: Arc<YtDlp>,
+    /// the subscriptions feed's first source (yt-dlp's listing behind it)
+    rss: Arc<Rss>,
     lib: Library,
     conf: Conf,
     pictures: Pictures,
@@ -169,6 +175,7 @@ impl App {
             tx,
             rx,
             x,
+            rss: Arc::new(Rss::default()),
             lib: Library::open(&library_dir()),
             conf: Conf::load(),
             images: HashMap::new(),
@@ -225,7 +232,7 @@ impl App {
             None => {}
         }
         // a feed older than half an hour is refreshed when the window opens
-        if ytdlp_ok && !app.lib.subscriptions.is_empty() && apollo_core::library::now().saturating_sub(app.lib.refreshed) > 1800 {
+        if ytdlp_ok && !app.lib.subscriptions.is_empty() && library::now().saturating_sub(app.lib.refreshed) > 1800 {
             app.refresh(ctx);
         }
         app
@@ -303,17 +310,18 @@ impl App {
                         },
                     );
                 }
-                Msg::FeedChannel(c, vids, done, total) => {
-                    self.lib.merge_channel(&c, vids, apollo_core::library::now());
-                    self.refreshing = Some((done, total));
+                Msg::FeedProgress(done, total) => {
+                    if self.refreshing.is_some() {
+                        self.refreshing = Some((done, total));
+                    }
                 }
-                Msg::FeedFailed(e, done, total) => {
-                    self.feed_errors.push(e);
-                    self.refreshing = Some((done, total));
-                }
-                Msg::FeedDone => {
-                    self.refreshing = None;
-                    self.lib.refreshed = apollo_core::library::now();
+                Msg::FeedDone(got, whole) => {
+                    let (_, errors) = self.lib.merge_all(got, library::now());
+                    self.feed_errors.extend(errors);
+                    if whole {
+                        self.refreshing = None;
+                        self.lib.refreshed = library::now();
+                    }
                     let _ = self.lib.save();
                 }
                 Msg::Played(r) => {
@@ -331,49 +339,23 @@ impl App {
 
     // ------------------------------------------------------------ actions
 
+    /// Every subscription's latest videos, eight channels at a time (one small request each); the home page keeps the saved feed
+    /// until they are all in, then takes them at once.
     fn refresh(&mut self, ctx: &egui::Context) {
         if self.refreshing.is_some() || self.lib.subscriptions.is_empty() {
             return;
         }
         let subs = self.lib.subscriptions.clone();
-        let total = subs.len();
-        self.refreshing = Some((0, total));
+        self.refreshing = Some((0, subs.len()));
         self.feed_errors.clear();
-        let (x, tx, ctx, per) = (self.x.clone(), self.tx.clone(), ctx.clone(), self.conf.per_channel);
+        let (rss, x, tx, ctx, per) = (self.rss.clone(), self.x.clone(), self.tx.clone(), ctx.clone(), self.conf.per_channel);
         std::thread::spawn(move || {
-            // four channels at a time: quick, and gentle on YouTube
-            let next = Arc::new(Mutex::new(0usize));
-            let done = Arc::new(Mutex::new(0usize));
-            let subs = Arc::new(subs);
-            let workers: Vec<_> = (0..4)
-                .map(|_| {
-                    let (x, tx, ctx, next, done, subs) = (x.clone(), tx.clone(), ctx.clone(), next.clone(), done.clone(), subs.clone());
-                    std::thread::spawn(move || loop {
-                        let i = {
-                            let mut n = next.lock().unwrap();
-                            let i = *n;
-                            *n += 1;
-                            i
-                        };
-                        let Some(c) = subs.get(i) else { break };
-                        let r = x.channel(&c.id, per);
-                        let d = {
-                            let mut d = done.lock().unwrap();
-                            *d += 1;
-                            *d
-                        };
-                        let _ = tx.send(match r {
-                            Ok((ch, vids)) => Msg::FeedChannel(ch, vids, d, subs.len()),
-                            Err(e) => Msg::FeedFailed(format!("{}: {e}", c.name), d, subs.len()),
-                        });
-                        ctx.request_repaint();
-                    })
-                })
-                .collect();
-            for w in workers {
-                let _ = w.join();
-            }
-            let _ = tx.send(Msg::FeedDone);
+            let progress = |done, total| {
+                let _ = tx.send(Msg::FeedProgress(done, total));
+                ctx.request_repaint();
+            };
+            let got = library::fetch_latest(&subs, &*rss, &*x, per, 8, &progress);
+            let _ = tx.send(Msg::FeedDone(got, true));
             ctx.request_repaint();
         });
     }
@@ -554,21 +536,9 @@ impl App {
             let name = c.name.clone();
             self.lib.subscribe(c.clone());
             self.note = format!("Subscribed to {name}");
-            // its videos join the feed at once
-            if let Some(Loading::Ready((ch, vids))) = self.channels.get(&c.id) {
-                let (ch, vids) = (ch.clone(), vids.clone());
-                self.lib.merge_channel(&ch, vids.into_iter().take(self.conf.per_channel).collect(), apollo_core::library::now());
-            } else {
-                let (x, tx, cid, per) = (self.x.clone(), self.tx.clone(), c.id.clone(), self.conf.per_channel);
-                let ctx = ctx.clone();
-                std::thread::spawn(move || {
-                    if let Ok((ch, vids)) = x.channel(&cid, per) {
-                        let _ = tx.send(Msg::FeedChannel(ch, vids, 1, 1));
-                        let _ = tx.send(Msg::FeedDone);
-                        ctx.request_repaint();
-                    }
-                });
-            }
+            // its latest videos join the feed, placed by when they came out
+            let (rss, x, per) = (self.rss.clone(), self.x.clone(), self.conf.per_channel);
+            jobs::spawn(&self.tx, ctx, move || Msg::FeedDone(vec![library::latest(&*rss, &*x, &c, per)], false));
         }
         let _ = self.lib.save();
     }
@@ -775,7 +745,7 @@ impl App {
                 ui.spinner();
                 ui.label(RichText::new(format!("{d} of {t}")).color(self.pal.dim));
             } else if self.lib.refreshed > 0 {
-                let mins = apollo_core::library::now().saturating_sub(self.lib.refreshed) / 60;
+                let mins = library::now().saturating_sub(self.lib.refreshed) / 60;
                 ui.label(
                     RichText::new(if mins < 1 { "Refreshed just now".to_string() } else { format!("Refreshed {mins} min ago") })
                         .color(self.pal.dim),
@@ -1199,7 +1169,7 @@ impl App {
         });
         ui.horizontal(|ui| {
             ui.label("Videos per channel in the feed");
-            ui.add(egui::Slider::new(&mut c.per_channel, 5..=60));
+            ui.add(egui::Slider::new(&mut c.per_channel, PER_CHANNEL));
         });
         if c != self.conf {
             c.save();
@@ -1441,9 +1411,9 @@ mod tests {
 
     #[test]
     fn conf_reads_and_refuses_odd_values() {
-        let c = Conf::parse("quality = 720\nper_channel = 20\nfolder = /data/v\n");
-        assert_eq!((c.quality, c.per_channel, c.folder.as_path()), (720, 20, std::path::Path::new("/data/v")));
-        let d = Conf::parse("quality = 999\nper_channel = 5000\n");
+        let c = Conf::parse("quality = 720\nper_channel = 10\nfolder = /data/v\n");
+        assert_eq!((c.quality, c.per_channel, c.folder.as_path()), (720, 10, std::path::Path::new("/data/v")));
+        let d = Conf::parse("quality = 999\nper_channel = 20\n");
         assert_eq!((d.quality, d.per_channel), (Conf::default().quality, Conf::default().per_channel));
     }
 }

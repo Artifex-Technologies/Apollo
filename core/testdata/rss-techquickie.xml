@@ -1,0 +1,659 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?playlist_id=UULF0vBXGSyV14uvJ4hECDOl0Q"/>
+ <id>yt:playlist:UULF0vBXGSyV14uvJ4hECDOl0Q</id>
+ <yt:playlistId>UULF0vBXGSyV14uvJ4hECDOl0Q</yt:playlistId>
+ <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+ <title>Videos</title>
+ <author>
+  <name>Techquickie</name>
+  <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+ </author>
+ <published>2021-10-13T07:10:08+00:00</published>
+ <entry>
+  <id>yt:video:tcPHuM2u1iQ</id>
+  <yt:videoId>tcPHuM2u1iQ</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>What Does Nvidia Want?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=tcPHuM2u1iQ"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-12-05T18:28:23+00:00</published>
+  <updated>2026-12-05T18:50:29+00:00</updated>
+  <media:group>
+   <media:title>What Does Nvidia Want?</media:title>
+   <media:content url="https://www.youtube.com/v/tcPHuM2u1iQ?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/tcPHuM2u1iQ/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Secure your business with ThreatLocker today and sign up for Zero Trust World here: https://www.ztw.com and get $200 off with code ZTWLTT27 
+
+You can also learn more about how ThreatLocker can help your business safely integrate AI agenic tools here: https://www.threatlocker.com/blog/applying-threatlocker-to-agentic-ai-tools
+
+Given how fast this whole situation is moving we expect that this might age VERY poorly. But hey, you miss 100 percent of the shots you don’t take.
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners</media:description>
+   <media:community>
+    <media:starRating count="1088" average="5.00" min="1" max="5"/>
+    <media:statistics views="19102"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:uM9pHKDPhtY</id>
+  <yt:videoId>uM9pHKDPhtY</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Why PlayStation Controllers Don’t Just Work On PC</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=uM9pHKDPhtY"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-11-27T18:14:56+00:00</published>
+  <updated>2026-11-30T23:32:49+00:00</updated>
+  <media:group>
+   <media:title>Why PlayStation Controllers Don’t Just Work On PC</media:title>
+   <media:content url="https://www.youtube.com/v/uM9pHKDPhtY?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/uM9pHKDPhtY/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Play War Thunder for FREE on PC, PlayStation, Xbox, and mobile using the links below! New to the game, or returning after six months? You'll get a massive bonus pack on PC and consoles packed with vehicles, boosters, and more. Claim your bonus and start playing today!
+
+PC/Console: https://playwt.link/techquickie 
+
+Mobile:  https://wtm.game/techquickie
+
+Plug a PS5 DualSense into your PC and half its features just don't work. That's because Windows mostly speaks Xbox, and everything else falls back to an input standard from the 90s. Here's why controller support on PC is such a mess, what tools like DS4Windows and Steam Input are actually doing, and whether Microsoft's new GameInput is going to fix it.
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+--------------------------------
+0:00 - Controller APIs and DirectInput
+1:40 - XInput and the DualSense problem
+3:40 - Translators like DS4Windows and Steam Input
+5:08 - GameInput
+6:01 - Which translator should you use?</media:description>
+   <media:community>
+    <media:starRating count="10387" average="5.00" min="1" max="5"/>
+    <media:statistics views="769514"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:TvB6HBcyKU4</id>
+  <yt:videoId>TvB6HBcyKU4</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>What is Tailscale?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=TvB6HBcyKU4"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-11-20T20:25:00+00:00</published>
+  <updated>2026-11-24T00:12:54+00:00</updated>
+  <media:group>
+   <media:title>What is Tailscale?</media:title>
+   <media:content url="https://www.youtube.com/v/TvB6HBcyKU4?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/TvB6HBcyKU4/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Shop Micro Center's Top Deals: https://micro.center/21d470 
+Check Out Micro Center's NEW Austin Store: https://micro.center/28c522 
+Shop 3D Printing at Micro Center: https://micro.center/8483e1 
+Read Up On Micro Center News: https://micro.center/d77491
+
+Opening a port on your router so you can reach your home server from anywhere is a great way to get ransomwared. Tailscale puts all your devices on their own private network instead, wherever they are, and it’s free. 
+
+Thank you so much to Wendell from Level1Techs for helping with this video, check out his channel over here https://www.youtube.com/c/level1techs 
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+CHAPTERS
+-----------------------
+0:00 - Intro
+0:53 - Why opening ports is risky
+1:46 - How the internet got locked down
+3:00 - Tailscale and mesh networks
+4:34 - WireGuard and how Tailscale works
+6:31 - Can Tailscale see your data?
+8:07 - Setup tips and gotchas</media:description>
+   <media:community>
+    <media:starRating count="8574" average="5.00" min="1" max="5"/>
+    <media:statistics views="427639"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:AnvSVZM96MY</id>
+  <yt:videoId>AnvSVZM96MY</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Why Windows Search Sucks</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=AnvSVZM96MY"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-11-13T18:40:35+00:00</published>
+  <updated>2026-11-16T23:32:07+00:00</updated>
+  <media:group>
+   <media:title>Why Windows Search Sucks</media:title>
+   <media:content url="https://www.youtube.com/v/AnvSVZM96MY?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/AnvSVZM96MY/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Get a free 15-day trial of Odoo’s all-in-one business solution and see how it can make your life easier! Check it out at https://www.odoo.com/r/IXfS
+
+Your PC’s search bar isn’t actually searching your files. It’s checking something called an inverted index, which it’s been quietly building since the day you first booted up. So what is an inverted index, and how does it make search so fast? Why does Windows Search still miss files you KNOW exist? And how can you get search working better, including free tools that find what Windows can’t? To find out why, We spoke to search researcher and absolute search legend Justin Zobel of the University of Melbourne.
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+--------------------------
+0:00 - Your search bar's secret
+0:48 - How an index works
+2:26 - The inverted index and its limits
+3:49 - Positional data and compression
+5:24 - So why does Windows search feel so bad?
+6:22 - Why search misses your files
+8:10 - Fixing search with third-party apps</media:description>
+   <media:community>
+    <media:starRating count="5054" average="5.00" min="1" max="5"/>
+    <media:statistics views="238415"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:Nm8iwVQ9O-A</id>
+  <yt:videoId>Nm8iwVQ9O-A</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Why Is Your Monitor Set to 59.94 Hz?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=Nm8iwVQ9O-A"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-11-03T18:45:54+00:00</published>
+  <updated>2026-11-13T23:51:53+00:00</updated>
+  <media:group>
+   <media:title>Why Is Your Monitor Set to 59.94 Hz?</media:title>
+   <media:content url="https://www.youtube.com/v/Nm8iwVQ9O-A?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/Nm8iwVQ9O-A/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Learn more about Zero Trust AI Control and book a demo to see it in action using our link: 
+
+https://www.threatlocker.com/capabilities/zero-trust-ai-control 
+
+That suspicious 59.94 Hz refresh rate in your Windows settings isn't a bug - it's a relic of television history. Find out why engineers slowed down the original 60 Hz standard, how it affects modern video, and why this tiny change still matters decades later.
+
+Special thanks to Dell’s Michael Turner and Blur Busters’ Mark Rejhon for all their help making this video! 
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+0:00 - Why does Windows say 59.94 Hz?
+1:06 - How early TV worked
+1:58 - Adding color to television
+4:39 - Why such a small difference matters
+5:33 - Should you choose 59.94 Hz or 60 Hz?
+7:24 - Why 59.94 stuck around</media:description>
+   <media:community>
+    <media:starRating count="16874" average="5.00" min="1" max="5"/>
+    <media:statistics views="873920"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:M0WmqLfIeQ0</id>
+  <yt:videoId>M0WmqLfIeQ0</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Phone Batteries Are Huge Now. What's the Catch?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=M0WmqLfIeQ0"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-10-30T21:15:15+00:00</published>
+  <updated>2026-12-01T20:46:06+00:00</updated>
+  <media:group>
+   <media:title>Phone Batteries Are Huge Now. What's the Catch?</media:title>
+   <media:content url="https://www.youtube.com/v/M0WmqLfIeQ0?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/M0WmqLfIeQ0/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Secure your business with ThreatLocker today and sign up for Zero Trust World here: https://www.ztw.com and get $200 off with code ZTWLTT27 
+
+You can also learn more about how ThreatLocker can help your business safely integrate AI agenic tools here: https://www.threatlocker.com/blog/applying-threatlocker-to-agentic-ai-tools
+
+Phone batteries are getting larger again, but it's not just larger cells, it's a new chemistry process that's actually pretty interesting.
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+--------------------------
+00:00 - Introduction
+00:43 - How Lithium-Ion Batteries Work
+02:18 - Why Silicon Changes the Anode
+03:05 - Weight vs Volume: The Swelling Problem
+04:13 - Thinner Phones or Bigger Capacity?
+04:55 - Why Silicon Was Hard to Make Safe
+07:26 - Why Apple &amp; Samsung Hesitated
+08:54 - Battery Degradation &amp; EU Cycle Ratings
+10:06 - Outro &amp; USB Charging
+
+
+yt:force=view_bracket{max}</media:description>
+   <media:community>
+    <media:starRating count="9282" average="5.00" min="1" max="5"/>
+    <media:statistics views="532449"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:72pyU1ZRun0</id>
+  <yt:videoId>72pyU1ZRun0</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Are Foldable Phones Using Glass?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=72pyU1ZRun0"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-10-23T19:18:31+00:00</published>
+  <updated>2026-10-27T03:42:06+00:00</updated>
+  <media:group>
+   <media:title>Are Foldable Phones Using Glass?</media:title>
+   <media:content url="https://www.youtube.com/v/72pyU1ZRun0?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/72pyU1ZRun0/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thanks to Micro center for sponsoring this video! Shop Micro Center's Tech Deals: https://micro.center/dc8d357
+
+Sign up for a FREE 128 gig Flash Drive at Micro Center Austin, TX: https://micro.center/069e74
+
+Check out Micro Center's Combo Builder: https://micro.center/977f06
+Visit Micro Center News: https://micro.center/00d4f0 
+
+The iPhone Duo is here and with it there's a chance that folding phones go more mainstream. If you're wondering how manufacturers managed to make folding glass a thing, this video is for you.
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+--------------------
+00:00 - Intro: Foldable Displays &amp; Glass
+00:36 - Why Use Glass on Phones?
+01:13 - How Ultra-Thin Glass Bends
+02:07 - Microscopic Defects &amp; Stress
+04:19 - Chemical Strengthening (Ion Exchange)
+05:29 - Why Foldables Still Use Plastic
+06:09 - Teardrop Hinges &amp; Bend Radius
+06:42 - What Causes the Crease?
+07:06 - Outro &amp; Wrap-up</media:description>
+   <media:community>
+    <media:starRating count="3457" average="5.00" min="1" max="5"/>
+    <media:statistics views="198308"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vvnUZVL7PE8</id>
+  <yt:videoId>vvnUZVL7PE8</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Why Are Googlebooks So Weird?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vvnUZVL7PE8"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-10-15T14:40:31+00:00</published>
+  <updated>2026-10-18T21:50:32+00:00</updated>
+  <media:group>
+   <media:title>Why Are Googlebooks So Weird?</media:title>
+   <media:content url="https://www.youtube.com/v/vvnUZVL7PE8?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/vvnUZVL7PE8/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Get a free 15-day trial of Odoo’s all-in-one business solution and see how it can make your life easier! Check it out at https://www.odoo.com/r/IXfS
+
+An overview of what a Googlebook laptop is, how it differs from existing laptops, and what it could mean for the future of personal computing.
+
+Special thanks to Robby Payne, founder of Chrome Unboxed, check their stuff out here:
+- https://chromeunboxed.com/
+- https://www.youtube.com/chromeunboxed 
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners</media:description>
+   <media:community>
+    <media:starRating count="3530" average="5.00" min="1" max="5"/>
+    <media:statistics views="195780"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:uMhdcq2rqUU</id>
+  <yt:videoId>uMhdcq2rqUU</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>What is Wi-Fi 8</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=uMhdcq2rqUU"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-10-09T20:22:45+00:00</published>
+  <updated>2026-10-13T02:43:50+00:00</updated>
+  <media:group>
+   <media:title>What is Wi-Fi 8</media:title>
+   <media:content url="https://www.youtube.com/v/uMhdcq2rqUU?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/uMhdcq2rqUU/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thanks to TP-Link for sponsoring this video. Turns out that Wi-Fi 8 actually has some really awesome features that actually might make a difference for home users, especially if you have a mesh network.
+
+Get 10% off your first TP-Link WiFi 8 router with code LINUS10. Valid globally on Amazon and TP-Link stores, subject to regional availability. No expiration. https://www.tp-link.com/home-networking/wifi-router/archer-bn800/v1/?utm_source=youtube&amp;utm_medium=influencer&amp;utm_campaign=wifi8&amp;utm_content=techquickie
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+---------------------
+0:00 – Why Wi-Fi 8 Isn't Chasing Speed
+1:17 – The 3 Main Goals of Wi-Fi 8
+1:49 – Boosting Throughput (ELR &amp; DRU)
+3:58 – Cutting Latency &amp; Packet Collisions (NPCA &amp; DSO)
+5:45 – Eliminating Dropped Connections (Seamless Roaming)
+6:29 – AP Coordination &amp; Mesh Improvements
+7:38 – Will Your Older Devices Benefit?
+8:45 – Wrap-up</media:description>
+   <media:community>
+    <media:starRating count="15918" average="5.00" min="1" max="5"/>
+    <media:statistics views="995815"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:E5p4TgCNd1I</id>
+  <yt:videoId>E5p4TgCNd1I</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>How to Install Apps on Linux</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=E5p4TgCNd1I"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-10-05T20:18:24+00:00</published>
+  <updated>2026-10-09T09:29:54+00:00</updated>
+  <media:group>
+   <media:title>How to Install Apps on Linux</media:title>
+   <media:content url="https://www.youtube.com/v/E5p4TgCNd1I?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/E5p4TgCNd1I/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Secure your business with ThreatLocker today using our link: https://www.threatlocker.com/ltt and learn more about how ThreatLocker can help your business safely integrate AI agenic tools here: https://www.threatlocker.com/blog/applying-threatlocker-to-agentic-ai-tools
+
+You've installed Linux, so what's next. Time to install some apps!
+
+Special thanks to Jorge and Alex for helping with this video. Check them out below:
+ 
+Alexander Larsson: https://www.redhat.com/en/authors/alexander-larsson
+Jorge Castro: https://www.ypsidanger.com/
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners</media:description>
+   <media:community>
+    <media:starRating count="6513" average="5.00" min="1" max="5"/>
+    <media:statistics views="263804"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:NS1Qlu1JTOs</id>
+  <yt:videoId>NS1Qlu1JTOs</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>How to Buy a VR Headset</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=NS1Qlu1JTOs"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-10-02T20:15:25+00:00</published>
+  <updated>2026-10-10T05:17:33+00:00</updated>
+  <media:group>
+   <media:title>How to Buy a VR Headset</media:title>
+   <media:content url="https://www.youtube.com/v/NS1Qlu1JTOs?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/NS1Qlu1JTOs/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thanks to UGREEN for sponsoring this video! Check out their Home Agent lineup and more below!
+UGREEN HomeAgent (Reserve from $50, Save 50%)  https://ai.us.ugreen.com/ninsUn
+UGREEN HomeAgent on Kickstarter  https://bit.ly/4yfdgot
+
+If you were thinking about getting into the world of VR now that the Steam Frame has launched this video will unpack what all the buzzwords mean, and which ones you should care about. 
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+--------------------------
+00:00 - The 2026 VR Landscape
+01:35 - Full Body Tracking &amp; New Tech
+02:21 - Standalone vs. PC VR
+03:35 - Eye Tracking &amp; Foveated Streaming
+04:07 - Resolution
+04:56 - Display Panels
+05:16 - Lenses
+06:43 - Motion Sickness
+07:43 - Weight
+08:43 - Controllers 
+09:44 - Buyer's Guide
+10:52 - Final Verdict</media:description>
+   <media:community>
+    <media:starRating count="3494" average="5.00" min="1" max="5"/>
+    <media:statistics views="223950"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:Nx6ThYgEtg8</id>
+  <yt:videoId>Nx6ThYgEtg8</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Foveated Rendering vs. Streaming</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=Nx6ThYgEtg8"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-09-29T18:23:51+00:00</published>
+  <updated>2026-10-03T03:03:52+00:00</updated>
+  <media:group>
+   <media:title>Foveated Rendering vs. Streaming</media:title>
+   <media:content url="https://www.youtube.com/v/Nx6ThYgEtg8?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/Nx6ThYgEtg8/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thanks to Micro Center for sponsoring this video! Check them out below:
+Shop Build. Upgrade. Save. Event: https://micro.center/560409
+Shop Micro Center’s Clearance Event: https://micro.center/61b4cf
+Sign Up for a FREE 128 gig Flash Drive at Micro Center’s Austin location: https://micro.center/3e542d
+Visit Micro Center News: https://micro.center/57f7e4 
+
+A quick introduction to foveation in VR, covering fixed and dynamic foveation, and foveated rendering and streaming. 
+
+Special Thanks to JacobFOV, who also has videos about foveation: https://www.youtube.com/@Jacobfov/videos 
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+---------------------------
+00:00 - What is Foveation in VR?
+00:27 - How Human Vision Works
+01:08 - Fixed vs. Dynamic Foveation
+02:54 - What is Foveated Rendering?
+03:40 - Quad Views &amp; Implementation Methods
+04:38 - What is Foveated Streaming?
+05:40 - Dynamic Streaming &amp; Supported Platforms
+07:47 - Summary &amp; Conclusion</media:description>
+   <media:community>
+    <media:starRating count="2932" average="5.00" min="1" max="5"/>
+    <media:statistics views="146674"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:yTD_VbxleZU</id>
+  <yt:videoId>yTD_VbxleZU</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>Every Intel Chip Name in 7 minutes</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=yTD_VbxleZU"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-09-25T19:34:25+00:00</published>
+  <updated>2026-10-02T20:47:45+00:00</updated>
+  <media:group>
+   <media:title>Every Intel Chip Name in 7 minutes</media:title>
+   <media:content url="https://www.youtube.com/v/yTD_VbxleZU?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/yTD_VbxleZU/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Use code TECHQUICKIE  and get 10% off Holafly plans using our link: https://holafly.sjv.io/3kqm7B
+
+Intel’s lineup has undergone a ton of changes over the years, from replacing the i series naming scheme, to just recently dropping and restructuring a ton of suffixes. If you don’t know what that even means, you’re at the right place. Join us as we unpack the Intel Core &amp; Core Ultra series chipsets as fast as possible. So you can be better informed next time you get bombarded by four chips that all have 7’s in them. 
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners
+
+Chapters
+----------------------------------
+00:00 - A Confusing Naming Scheme
+00:42 - Core vs. Core Ultra &amp; N-Series
+01:50 - Tier Numbers &amp; &quot;X&quot; Graphics
+03:04 - Generations &amp; SKU Numbering
+04:16 - Desktop Suffixes (K, F, T, KF)
+04:55 - Mobile Suffixes (HX, H, U, V)
+06:09 - Which Intel Chip Is Right for You?
+06:54 - Outro</media:description>
+   <media:community>
+    <media:starRating count="3677" average="5.00" min="1" max="5"/>
+    <media:statistics views="235488"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:AR-F8Ttpld8</id>
+  <yt:videoId>AR-F8Ttpld8</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>The Steam Frame Shouldn't Work - Here's Why It Does</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=AR-F8Ttpld8"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-09-21T19:17:55+00:00</published>
+  <updated>2026-10-14T00:19:25+00:00</updated>
+  <media:group>
+   <media:title>The Steam Frame Shouldn't Work - Here's Why It Does</media:title>
+   <media:content url="https://www.youtube.com/v/AR-F8Ttpld8?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/AR-F8Ttpld8/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Lock your cloud storage before AI can scrape it. Get started now with Proton Drive at no cost: https://proton.me/Techquickie
+
+Valve's Steam Frame promises your entire Steam library on a standalone headset - but every one of those games was built for x86 processors, and the Frame runs an ARM chip straight out of a smartphone. The trick that makes it possible is FEX, a translator Valve has quietly funded for years that recompiles your games live, while you play. We break down how it works, what it costs in performance, and why it matters way beyond VR with Pierre-Loup Griffais, one of the Valve engineers behind SteamOS.
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners</media:description>
+   <media:community>
+    <media:starRating count="5645" average="5.00" min="1" max="5"/>
+    <media:statistics views="339848"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:XQNhCU17ipM</id>
+  <yt:videoId>XQNhCU17ipM</yt:videoId>
+  <yt:channelId>UC0vBXGSyV14uvJ4hECDOl0Q</yt:channelId>
+  <title>How Do LLMs Work?</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=XQNhCU17ipM"/>
+  <author>
+   <name>Techquickie</name>
+   <uri>https://www.youtube.com/channel/UC0vBXGSyV14uvJ4hECDOl0Q</uri>
+  </author>
+  <published>2026-09-18T23:13:09+00:00</published>
+  <updated>2026-10-01T00:20:06+00:00</updated>
+  <media:group>
+   <media:title>How Do LLMs Work?</media:title>
+   <media:content url="https://www.youtube.com/v/XQNhCU17ipM?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/XQNhCU17ipM/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thanks to Micro Center for sponsoring this video! Check them out below:
+
+Shop Build. Upgrade. Save. Event: https://micro.center/5364b3
+Shop Micro Center’s Clearance Event: https://micro.center/636245
+Sign Up for a FREE 128 gig Flash Drive at Micro Center’s Austin location: https://micro.center/c4413a
+
+Visit Micro Center News: https://micro.center/0aac38
+
+When you talk to AI it can feel like there's a real person talking back to you, but it's actually a computer program known as A Large Language Model. In this video, we break down how these models work at a very high level.
+Huge thanks to Colin Kealty, Senior Machine Learning Engineer at Red Hat for helping with this video - https://huggingface.co/bartowski
+
+Want to go deeper? Utkarsh J. at LTT Labs wrote a truly amazing series on the topic:
+
+- LLM Quantization Part 1: What Even is an LLM? - https://www.lttlabs.com/articles/2026/06/19/llm-quantization-part-1-what-even-is-an-llm
+
+- Part 2: You're Gonna Need a Bigger VRAM - https://www.lttlabs.com/articles/2026/07/10/llm-quantization-part-2-youre-gonna-need-a-bigger-vram
+
+- Part 2.5: Do Floats Dream of Real Numbers? - https://www.lttlabs.com/articles/2026/07/21/llm-quantization-part-2-5-do-floats-dream-of-real-numbers
+
+ - Part 3: Honey, I Shrunk the Numbers! - https://www.lttlabs.com/articles/2026/08/13/llm-quantization-part-3-honey-i-shrunk-the-numbers
+
+Leave a reply with your requests for future episodes.
+
+► SHOP OUR PRODUCTS: https://lttstore.com
+► GET A VPN: https://www.piavpn.com/TechQuickie
+► GET EXCLUSIVE CONTENT ON FLOATPLANE: https://lmg.gg/lttfloatplane
+► SPONSORS, AFFILIATES, AND PARTNERS: https://lmg.gg/partners</media:description>
+   <media:community>
+    <media:starRating count="8363" average="5.00" min="1" max="5"/>
+    <media:statistics views="379634"/>
+   </media:community>
+  </media:group>
+ </entry>
+</feed>
