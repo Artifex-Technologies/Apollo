@@ -1,4 +1,5 @@
 # Apollo
+[![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
 > Private repository: built and installed on my own machines only (`cd pkgbuild && makepkg -si`), not offered in Agora or
 > Labyrinth's package repository. It uses Yggdrasil's look and player from Yggdrasil's public repository.
