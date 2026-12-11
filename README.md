@@ -1,8 +1,7 @@
 # Apollo
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-> Private repository: built and installed on my own machines only (`cd pkgbuild && makepkg -si`), not offered in Agora or
-> Labyrinth's package repository. It uses Yggdrasil's look and player from Yggdrasil's public repository.
+> Built and installed from source (`cd pkgbuild && makepkg -si`); not offered in Agora or Labyrinth's package repository. It uses Yggdrasil's look and player from Yggdrasil's public repository.
 
 Yggdrasil's video app: videos without an account, laid out like Agora. Named Apollo on 2026-11-25: short, easy to remember and
 near the top of the app list. Its icon is a play button sending out waves.
