@@ -2,9 +2,9 @@
 //! videos. Plain JSON files in one folder the app names (on the desktop ~/.local/share/yggdrasil/apollo).
 //!
 //! The feed: each channel's RSS feed gives its videos' upload times, and the feed is newest-first by them across all channels, so a
-//! channel subscribed today places its older videos below newer ones from the others. A video without an upload time (yt-dlp's
-//! listing, used when a channel's RSS feed fails, does not say; nor does a feed saved before Apollo read RSS feeds) stands in with
-//! when Apollo first saw it. Once its channel's feed answers, such a video gets its time when the feed lists it, and otherwise is
+//! channel subscribed today places its older videos below newer ones from the others. yt-dlp's listing, used when a channel's RSS
+//! feed fails, gives approximate times ("3 days ago"). A video without an upload time (one the listing does not date, or from a
+//! feed saved before Apollo read RSS feeds or before the listing gave times) stands in with when Apollo first saw it. Once its channel's feed answers, such a video gets its time when the feed lists it, and otherwise is
 //! placed just below the channel's oldest dated video: it has left the channel's latest uploads, so it is older than all of them.
 
 use std::cmp::Ordering;
