@@ -102,7 +102,9 @@ impl Extractor for YtDlp {
         }
         let url = format!("https://www.youtube.com/channel/{id}/videos");
         let end = limit.clamp(1, 100).to_string();
-        let v = self.json(&["--flat-playlist", "--playlist-end", &end, "--", &url])?;
+        // the listing says when each video came as "3 days ago": yt-dlp turns that into a time only when asked (APO-3), to the
+        // unit the page gives, which is enough to place it in the feed (an undated video would go on top)
+        let v = self.json(&["--flat-playlist", "--extractor-args", "youtubetab:approximate_date", "--playlist-end", &end, "--", &url])?;
         Ok(parse_channel(&v, id))
     }
 
@@ -166,12 +168,27 @@ pub fn parse_video(e: &Value) -> Option<Video> {
         channel_id: s(e, "channel_id"),
         duration: u(e, "duration"),
         views: u(e, "view_count"),
-        published: e.get("upload_date").and_then(Value::as_str).map(str::to_string),
+        // a listing gives only the time (`timestamp`), a video's own page the day as well
+        published: e.get("upload_date").and_then(Value::as_str).map(str::to_string).or_else(|| u(e, "timestamp").map(ymd)),
         published_at: u(e, "timestamp"),
         thumbnail: thumbnail(e, &id),
         live: matches!(e.get("live_status").and_then(Value::as_str), Some("is_live")),
         id,
     })
+}
+
+/// "20261205": the day (UTC) of a Unix time, as yt-dlp writes `upload_date` (H. Hinnant's civil_from_days).
+fn ymd(t: u64) -> String {
+    let z = (t / 86_400) as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}{m:02}{d:02}")
 }
 
 pub fn parse_list(v: &Value) -> Vec<Video> {
@@ -365,6 +382,42 @@ mod tests {
         let (c, vids) = parse_channel(&v, "UC0vBXGSyV14uvJ4hECDOl0Q");
         assert_eq!((c.name.as_str(), c.avatar.as_deref(), c.followers), ("Techquickie", Some("https://avatar"), Some(4300000)));
         assert_eq!((vids[0].channel.as_str(), vids[0].channel_id.as_str()), ("Techquickie", "UC0vBXGSyV14uvJ4hECDOl0Q"));
+    }
+
+    /// APO-3: the channel listing (the fallback when a channel's RSS feed fails) asks yt-dlp for the approximate dates, so each
+    /// video carries a time and a day and is placed in the feed by it. The stand-in yt-dlp gives a time only when asked, as
+    /// yt-dlp does.
+    #[cfg(unix)]
+    #[test]
+    fn the_channel_listing_carries_each_videos_time() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("apollo-apo3-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let program = dir.join("yt-dlp");
+        std::fs::write(
+            &program,
+            "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = youtubetab:approximate_date ] && t=',\"timestamp\":1796490020'; done\n\
+             printf '{\"channel\":\"Techquickie\",\"entries\":[{\"id\":\"Nm8iwVQ9O-A\",\"title\":\"A\",\"duration\":483%s}]}\\n' \"$t\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let y = YtDlp { program: program.to_string_lossy().into_owned(), ..Default::default() };
+        let got = y.channel("UC0vBXGSyV14uvJ4hECDOl0Q", 15);
+        let _ = std::fs::remove_dir_all(&dir);
+        let (_, vids) = got.unwrap();
+        assert_eq!((vids[0].published_at, vids[0].published.as_deref()), (Some(1_796_490_020), Some("20261205")));
+    }
+
+    /// A Unix time's day, as yt-dlp writes `upload_date`: the inverse of the RSS feed's time for a day's first second, across
+    /// leap years and the turn of a century.
+    #[test]
+    fn a_time_gives_its_day() {
+        assert_eq!(ymd(0), "19700101");
+        assert_eq!(ymd(1_796_490_020), "20261205");
+        for (day, at) in [("2000-02-29", "20000229"), ("2024-12-31", "20241231"), ("2100-03-01", "21000301")] {
+            let t = crate::rss::unix_time(&format!("{day}T00:00:00Z")).unwrap();
+            assert_eq!((ymd(t), ymd(t + 86_399)), (at.to_string(), at.to_string()));
+        }
     }
 
     #[test]

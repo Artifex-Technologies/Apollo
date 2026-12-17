@@ -27,7 +27,8 @@ The old `ratatoskr` and `huginn` commands still start it through the first relea
 How it works: `apollo-core` (no UI, so an iOS app can use it later) has the library and one small extractor interface; on the desktop
 the extractor is [yt-dlp](https://github.com/yt-dlp/yt-dlp), which keeps up with YouTube's changes. The subscriptions feed comes from
 each channel's RSS feed instead (its long-form uploads, so no Shorts), eight channels at a time, newest first by upload time across all
-channels; a channel whose feed does not answer falls back to yt-dlp's listing. RSS feeds give no video length, so those cards show
+channels; a channel whose feed does not answer falls back to yt-dlp's listing, whose upload times are approximate ("3 days ago", as
+the channel's page says it). RSS feeds give no video length, so those cards show
 none. Pictures come only from YouTube's picture hosts.
 Playing: YouTube refuses stream requests that do not come from the kind of client the stream was issued to, so
 yt-dlp downloads the streams into `~/.cache/yggdrasil-player/streams` and the player (libVLC, the same engine as yggdrasil-player)
