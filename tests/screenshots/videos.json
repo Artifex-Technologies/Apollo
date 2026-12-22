@@ -1,0 +1,37 @@
+{
+ "channels": {
+  "rails": {"id": "UCexample-channel-000011", "name": "Request Stop Railways", "followers": 96400},
+  "bike": {"id": "UCexample-channel-000021", "name": "Two Panniers", "followers": 231000},
+  "wood": {"id": "UCexample-channel-000031", "name": "Shavings and Glue", "followers": 118000},
+  "stars": {"id": "UCexample-channel-000041", "name": "Night Porch Astronomy", "followers": 412000},
+  "kitchen": {"id": "UCexample-channel-000051", "name": "Tin Spoon Kitchen", "followers": 640000},
+  "garden": {"id": "UCexample-channel-000061", "name": "Rainbarrel Garden", "followers": 84200, "subscribed": false},
+  "pottery": {"id": "UCexample-channel-000071", "name": "Wobbly Pot Studio", "followers": 57300},
+  "paint": {"id": "UCexample-channel-000081", "name": "Puddle and Brush", "followers": 143000}
+ },
+ "videos": [
+  {"id": "example0011", "channel": "rails", "picture": "train-pass", "title": "Over the high pass on the morning train", "duration": 1450, "views": 18400, "likes": 1310, "hours_ago": 2, "words": "railway mountains", "description": "The first train of the day climbs from the valley to the pass in under half an hour. This is the whole way up from a window seat on the left side, which is the side to sit on.\n\nNo music and no talking, only the train. The times above jump to the best parts.", "chapters": [[0, "Boarding before sunrise"], [155, "Out of the valley"], [430, "The spiral tunnel"], [705, "Along the lake"], [980, "Over the viaduct"], [1265, "Coffee at the top station"]], "film": "train-lake"},
+  {"id": "example0021", "channel": "kitchen", "picture": "food-soup", "title": "A slow tomato soup for cold evenings", "duration": 756, "views": 62300, "likes": 4100, "hours_ago": 5, "words": "cooking"},
+  {"id": "example0031", "channel": "stars", "picture": "sky-saturn", "title": "Saturn through a small telescope", "duration": 588, "views": 41700, "likes": 2900, "hours_ago": 9, "words": "planet night sky"},
+  {"id": "example0041", "channel": "wood", "picture": "wood-shelf", "title": "A bookshelf from six boards", "duration": 1102, "views": 35200, "likes": 2240, "hours_ago": 16, "words": "woodwork"},
+  {"id": "example0051", "channel": "bike", "picture": "bike-coast", "title": "Three days along the coast with one small bag", "duration": 1865, "views": 88900, "likes": 6300, "hours_ago": 21, "words": "cycling touring"},
+  {"id": "example0061", "channel": "paint", "picture": "paint-lighthouse", "title": "Painting a lighthouse in four colors", "duration": 940, "views": 27400, "likes": 1980, "hours_ago": 27, "words": "watercolor"},
+  {"id": "example0071", "channel": "garden", "picture": "garden-plan", "title": "A small garden, planned in ten minutes", "duration": 612, "views": 53800, "likes": 3720, "hours_ago": 34, "words": "beds"},
+  {"id": "example0081", "channel": "pottery", "picture": "pots-mug", "title": "Throwing a mug, start to finish", "duration": 867, "views": 19600, "likes": 1450, "hours_ago": 45, "words": "clay wheel"},
+  {"id": "example0091", "channel": "kitchen", "picture": "food-bread", "title": "Sourdough on a weeknight", "duration": 663, "views": 174000, "likes": 9800, "hours_ago": 52, "words": "baking bread"},
+  {"id": "example0101", "channel": "stars", "picture": "sky-moon", "title": "The Moon in one evening: a first map", "duration": 835, "views": 68200, "likes": 4600, "hours_ago": 70, "words": "night sky"},
+  {"id": "example0111", "channel": "bike", "picture": "bike-pack", "title": "How I pack for a weekend on the bike", "duration": 499, "views": 126000, "likes": 7100, "hours_ago": 96, "words": "cycling bags"},
+  {"id": "example0121", "channel": "garden", "picture": "garden-tomatoes", "title": "Tomatoes in pots on a balcony", "duration": 571, "views": 97500, "likes": 5400, "hours_ago": 120, "words": "garden vegetables"},
+  {"id": "example0131", "channel": "rails", "picture": "train-halt", "title": "An evening at the smallest station on the line", "duration": 1004, "views": 22900, "likes": 1730, "hours_ago": 140, "words": "railway"},
+  {"id": "example0141", "channel": "pottery", "picture": "pots-frost", "title": "Garden pots that survive the frost", "duration": 728, "views": 31100, "likes": 2060, "hours_ago": 170, "words": "clay winter"},
+  {"id": "example0151", "channel": "bike", "picture": "bike-climb", "title": "The long climb, and the longer way down", "duration": 1371, "views": 74600, "likes": 5200, "hours_ago": 200, "words": "cycling mountains"},
+  {"id": "example0161", "channel": "stars", "picture": "sky-winter", "title": "What to look for in the winter sky", "duration": 1050, "views": 152000, "likes": 8900, "hours_ago": 230, "words": "night constellations"},
+  {"id": "example0171", "channel": "kitchen", "picture": "food-herbs", "title": "Herbs from the garden, all winter", "duration": 462, "views": 45300, "likes": 2870, "hours_ago": 260, "words": "cooking windowsill"},
+  {"id": "example0181", "channel": "bike", "picture": "bike-woods", "title": "A night in the woods, and coffee at sunrise", "duration": 1156, "views": 103000, "likes": 8200, "hours_ago": 300, "words": "cycling camping"},
+  {"id": "example0191", "channel": "garden", "picture": "garden-compost", "title": "Compost without the smell", "duration": 537, "views": 61900, "likes": 3350, "hours_ago": 340, "words": "garden soil"},
+  {"id": "example0201", "channel": "wood", "picture": "wood-beds", "title": "Raised garden beds that last", "duration": 1238, "views": 112000, "likes": 6700, "hours_ago": 380, "words": "woodwork"},
+  {"id": "example0211", "channel": "bike", "picture": "bike-puncture", "title": "Fixing a slow puncture by the roadside", "duration": 385, "views": 214000, "likes": 11900, "hours_ago": 420, "words": "cycling repair"}
+ ],
+ "watched": ["example0091", "example0111", "example0161"],
+ "saved": ["example0201", "example0101", "example0051", "example0181", "example0091", "example0061"]
+}

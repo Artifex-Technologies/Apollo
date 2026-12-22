@@ -29,14 +29,14 @@ pub fn cover_uv(tex_size: egui::Vec2, rect: Rect) -> Rect {
 }
 
 /// A picture in a rounded rectangle, or a soft placeholder until it arrives.
-pub fn picture(ui: &egui::Ui, rect: Rect, radius: u8, tex: Option<&Tex>, pal: &Palette) {
+pub fn picture(ui: &egui::Ui, rect: Rect, radius: impl Into<CornerRadius>, tex: Option<&Tex>, pal: &Palette) {
     match tex {
         Some(t) => {
             let uv = cover_uv(t.size, rect);
-            ui.painter().add(egui::epaint::RectShape::filled(rect, CornerRadius::same(radius), Color32::WHITE).with_texture(t.id, uv));
+            ui.painter().add(egui::epaint::RectShape::filled(rect, radius, Color32::WHITE).with_texture(t.id, uv));
         }
         None => {
-            ui.painter().rect_filled(rect, CornerRadius::same(radius), pal.field);
+            ui.painter().rect_filled(rect, radius, pal.field);
         }
     }
 }

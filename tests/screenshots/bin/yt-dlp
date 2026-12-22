@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""A stand-in for yt-dlp in Apollo's pictures: it answers what Apollo asks (core/src/ytdlp.rs; for playing, yggdrasil-player's
+relay) from videos.json and never reaches a network. A question it does not know fails, as yt-dlp's would.
+"""
+
+import json
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True
+from library import avatar, published, thumbnail  # noqa: E402
+
+MADE_UP = json.loads((HERE / "videos.json").read_text())
+CHANNELS, VIDEOS = MADE_UP["channels"], MADE_UP["videos"]
+FILMS = Path.home() / ".cache/made-up-films"
+FORMAT = "18"  # one file, the only format there is
+
+
+def matches(query, *texts):
+    """Every word asked for begins a word of the texts."""
+    words = re.findall(r"\w+", " ".join(texts).lower())
+    return all(any(w.startswith(q) for w in words) for q in re.findall(r"\w+", query.lower()))
+
+
+def entry(v):
+    c = CHANNELS[v["channel"]]
+    return {
+        "id": v["id"], "title": v["title"], "channel": c["name"], "channel_id": c["id"], "duration": v["duration"], "view_count": v["views"],
+        "thumbnails": [{"url": thumbnail(v), "width": 1280, "height": 720}],
+    }  # fmt: skip
+
+
+def channel_entry(key):
+    c = CHANNELS[key]
+    return {
+        "id": c["id"], "channel": c["name"], "channel_id": c["id"], "channel_follower_count": c["followers"],
+        "thumbnails": [{"url": avatar(key), "width": 176, "height": 176}],
+    }  # fmt: skip
+
+
+def details(v):
+    at, day = published(v, time.time())
+    chapters = v.get("chapters", [])
+    answer = entry(v) | {
+        "timestamp": at, "upload_date": day, "like_count": v["likes"], "description": v.get("description", ""),
+        "channel_follower_count": CHANNELS[v["channel"]]["followers"], "webpage_url": f"https://www.youtube.com/watch?v={v['id']}",
+        "chapters": [{"start_time": start, "title": title} for start, title in chapters],
+    }  # fmt: skip
+    film = FILMS / f"{v['id']}.mp4"
+    if film.exists():
+        answer |= {"url": f"https://example.invalid/{v['id']}", "format_id": FORMAT, "filesize": film.stat().st_size, "vcodec": "avc1", "height": 1080}
+    return answer
+
+
+def answer(what):
+    if search := re.fullmatch(r"ytsearch(\d+):(.*)", what):
+        found = [v for v in VIDEOS if matches(search[2], v["title"], v["words"], CHANNELS[v["channel"]]["name"])]
+        return {"entries": [entry(v) for v in found[: int(search[1])]]}
+    url = urlsplit(what)
+    asked = {k: v[0] for k, v in parse_qs(url.query).items()}
+    if url.path == "/results":
+        return {"entries": [channel_entry(k) for k, c in CHANNELS.items() if matches(asked["search_query"], c["name"])]}
+    if url.path == "/watch":
+        return next((details(v) for v in VIDEOS if v["id"] == asked["v"]), None)
+    for key, c in CHANNELS.items():
+        if url.path == f"/channel/{c['id']}/videos":
+            # a channel's listing has each video's time, only roughly in the real one
+            videos = [entry(v) | {"timestamp": published(v, time.time())[0]} for v in VIDEOS if v["channel"] == key]
+            return channel_entry(key) | {"entries": videos}
+    return None
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["--version"]:
+        print("2026.01.01")
+        return
+    what = args[args.index("--") + 1] if "--" in args else ""
+    if "-o" in args:
+        video = parse_qs(urlsplit(what).query).get("v", [""])[0]
+        shutil.copyfile(FILMS / f"{video}.mp4", args[args.index("-o") + 1])
+        return
+    found = answer(what) if "-J" in args else None
+    if found is None:
+        sys.exit("ERROR: not among the made-up videos")
+    print(json.dumps(found))
+
+
+if __name__ == "__main__":
+    main()
