@@ -128,6 +128,14 @@ fn stamp(ms: i64) -> String {
     }
 }
 
+/// Where a picture of `size` goes to fill `rect` without a cut, and its corners: rounded as the frame's as far as it reaches them.
+fn fitted(rect: Rect, size: egui::Vec2, radius: CornerRadius) -> (Rect, CornerRadius) {
+    let k = (rect.width() / size.x).min(rect.height() / size.y);
+    let r = Rect::from_center_size(rect.center(), size * k);
+    let gap = (r.left() - rect.left()).max(r.top() - rect.top());
+    (r, radius - gap.round() as u8)
+}
+
 impl Now {
     /// Starts playing (the picture and its sound, or the sound only) from `start` seconds.
     pub fn start(
@@ -222,17 +230,16 @@ impl Now {
     }
 
     /// The picture in `rect` (black bars where it does not fill), or the thumbnail with a note while only the sound plays.
-    fn picture(&mut self, ui: &egui::Ui, rect: Rect, radius: u8, thumb: Option<&crate::widgets::Tex>, pal: &Palette) {
-        ui.painter().rect_filled(rect, CornerRadius::same(radius), Color32::BLACK);
+    fn picture(&mut self, ui: &egui::Ui, rect: Rect, radius: CornerRadius, thumb: Option<&crate::widgets::Tex>, pal: &Palette) {
+        ui.painter().rect_filled(rect, radius, Color32::BLACK);
         self.frame(ui.ctx());
         if let (false, Some(t)) = (self.audio_only, &self.tex) {
-            let s = t.size_vec2();
-            let k = (rect.width() / s.x).min(rect.height() / s.y);
-            let r = Rect::from_center_size(rect.center(), s * k);
-            ui.painter().image(t.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            let (r, radius) = fitted(rect, t.size_vec2(), radius);
+            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            ui.painter().add(egui::epaint::RectShape::filled(r, radius, Color32::WHITE).with_texture(t.id(), uv));
         } else {
             crate::widgets::picture(ui, rect, radius, thumb, pal);
-            ui.painter().rect_filled(rect, CornerRadius::same(radius), Color32::from_black_alpha(120));
+            ui.painter().rect_filled(rect, radius, Color32::from_black_alpha(120));
             let note = if self.audio_only { "\u{266B}  Sound only" } else { "Starting…" };
             ui.painter().text(rect.center(), Align2::CENTER_CENTER, note, FontId::proportional(18.0), Color32::WHITE);
         }
@@ -241,7 +248,7 @@ impl Now {
     /// The video page's player: the picture with the controls over its bottom (shown while the pointer moves or it is paused).
     pub fn big(&mut self, ui: &mut egui::Ui, rect: Rect, thumb: Option<&crate::widgets::Tex>, pal: &Palette, full: bool) -> Ask {
         let resp = ui.interact(rect, ui.id().with("apollo-player"), Sense::click());
-        self.picture(ui, rect, if full { 0 } else { 16 }, thumb, pal);
+        self.picture(ui, rect, CornerRadius::same(if full { 0 } else { 16 }), thumb, pal);
         if ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) && resp.hovered() {
             self.last_motion = std::time::Instant::now();
         }
@@ -368,7 +375,8 @@ impl Now {
                 ui.painter().rect_filled(rect, CornerRadius::same(12), pal.sidebar);
                 let pic = Rect::from_min_size(rect.min, vec2(w, h));
                 let presp = ui.interact(pic, ui.id().with("mini-pic"), Sense::click()).on_hover_text("Back to the video");
-                self.picture(ui, pic, 12, thumb, pal);
+                // the title's strip goes on below it
+                self.picture(ui, pic, CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 }, thumb, pal);
                 if presp.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
@@ -422,6 +430,21 @@ impl Drop for Now {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_picture_s_corners_stay_in_the_frame() {
+        let frame = Rect::from_min_size(pos2(10.0, 20.0), vec2(960.0, 540.0));
+        let round = CornerRadius { nw: 16, ne: 16, sw: 0, se: 0 };
+        assert_eq!(fitted(frame, vec2(1920.0, 1080.0), round), (frame, round));
+        // thin bars at the sides: the corners reach into the frame's rounding a little less
+        let (r, corners) = fitted(frame, vec2(952.0, 540.0), round);
+        assert_eq!((r.left(), r.width(), corners), (14.0, 952.0, CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 }));
+        // wide bars, at the sides or above and below: square corners, far from the frame's
+        for size in [vec2(640.0, 480.0), vec2(2350.0, 1000.0)] {
+            let (r, corners) = fitted(frame, size, CornerRadius::same(16));
+            assert!(frame.contains_rect(r) && corners == CornerRadius::ZERO, "{size}: {r} {corners:?}");
+        }
+    }
 
     #[test]
     fn stamps() {

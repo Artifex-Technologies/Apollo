@@ -6,6 +6,13 @@
 Yggdrasil's video app: videos without an account, laid out like Agora. Named Apollo on 2026-11-25: short, easy to remember and
 near the top of the app list. Its icon is a play button sending out waves.
 
+![Home: the newest video from the subscribed channels on a wide card, and the next ones below it](docs/screenshots/home.png)
+
+![A video paused half-way in the window, with the controls over the picture and its chapters below](docs/screenshots/playing.png)
+
+The channels and videos in these pictures are made up; `scripts/screenshots.sh --from ../Apollo` in a checkout of Yggdrasil beside this
+one takes them again, without a network ([tests/screenshots](tests/screenshots)).
+
 History: called **Huginn** until 2026-11-15 (also the name of a large open-source project) and **Ratatoskr** until 2026-11-25. The
 package `apollo-git` replaces `ratatoskr-git` and `huginn-git`, and on its first start the app moves the old names' files to the new
 one (library, settings, picture cache, `~/Videos/Ratatoskr` or `~/Videos/Huginn` when the settings use it, a pinned dock entry): a

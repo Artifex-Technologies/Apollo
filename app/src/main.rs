@@ -612,7 +612,7 @@ impl App {
         let tex = self.tex(ui, v.thumbnail.as_deref());
         widgets::picture(ui, rect, 16, tex.as_ref(), &self.pal);
         let (l, rw) = (rect.left(), rect.width());
-        widgets::gradient_rounded(ui.painter(), rect.expand(1.0), 17.0, |p| {
+        widgets::gradient_rounded(ui.painter(), rect, 16.0, |p| {
             let f = ((p.x - l) / rw).clamp(0.0, 1.0);
             Color32::from_rgba_unmultiplied(8, 8, 16, ((0.92 - 0.70 * f) * 255.0) as u8)
         });
