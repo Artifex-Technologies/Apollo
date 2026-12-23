@@ -160,7 +160,7 @@ impl Files {
                 if json != *held || gone {
                     // until this is done it is not known what the file holds: a rename can be done, and its flush fail
                     held.clear();
-                    write(&self.dir, list, &json)?;
+                    write_file(&self.dir.join(list.file()), &json)?;
                     *held = json;
                 }
                 Ok(())
@@ -224,14 +224,14 @@ fn keep(p: &Path, at: u64) -> io::Result<String> {
     Ok(to.file_name().unwrap_or_default().to_string_lossy().into_owned())
 }
 
-/// Writes a list's file: beside the old one and flushed, then renamed over it, then the folder flushed, as a rename is on the disk
-/// only then.
-fn write(dir: &Path, list: List, json: &[u8]) -> io::Result<()> {
+/// Writes a file whole or not at all: beside the old one and flushed, then renamed over it, then the folder flushed, as a rename is
+/// on the disk only then.
+pub fn write_file(p: &Path, bytes: &[u8]) -> io::Result<()> {
+    let dir = p.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir)?;
-    let p = dir.join(list.file());
     let tmp = p.with_extension(format!("tmp{}", std::process::id()));
-    let new = File::create(&tmp).and_then(|mut f| f.write_all(json).and_then(|_| f.sync_all()));
-    if let Err(e) = new.and_then(|_| std::fs::rename(&tmp, &p)) {
+    let new = File::create(&tmp).and_then(|mut f| f.write_all(bytes).and_then(|_| f.sync_all()));
+    if let Err(e) = new.and_then(|_| std::fs::rename(&tmp, p)) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
@@ -244,7 +244,7 @@ fn flush_folder(dir: &Path) -> io::Result<()> {
 }
 
 /// An error in the system's words, without its number.
-fn why(e: &io::Error) -> String {
+pub fn why(e: &io::Error) -> String {
     let e = e.to_string();
     e.split(" (os error").next().unwrap_or(&e).to_string()
 }

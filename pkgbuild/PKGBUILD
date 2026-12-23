@@ -1,5 +1,5 @@
-# Apollo: videos without an account, in Yggdrasil's look. Built from this checkout, on my own machines only: this repository is
-# private and Apollo is not in Labyrinth's public package repository or in Agora (moved out of Yggdrasil on 2026-11-08).
+# Apollo: videos without an account, in Yggdrasil's look. Built from this checkout, on my own machines only:
+# Apollo is not in Labyrinth's public package repository or in Agora (moved out of Yggdrasil on 2026-11-08).
 #   cd pkgbuild && makepkg -si
 # The app's earlier names (README: History): this package replaces their packages, and the app moves their files on its first start.
 pkgname=apollo-git

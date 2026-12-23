@@ -1,0 +1,32 @@
+# Formats, lints, tests and audits Apollo on each push and pull request.
+name: checks
+on:
+  push:
+  pull_request:
+# the token can read the repository and nothing else
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed git rust base-devel pkgconf wayland libxkbcommon fontconfig dbus mesa libvlc
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned by commit
+        with:
+          persist-credentials: false
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        # (no test needs the network or YouTube)
+        run: cargo test --locked
+      - name: Audit
+        # RUSTSEC-2026-0370, 0371 and 0372: zvariant, zbus_names and zvariant_derive were merged into zbus 6 and are no longer
+        # kept as crates of their own (no vulnerability). Apollo and Yggdrasil's crates use zbus 5; these go when they move to 6.
+        run: |
+          cargo install cargo-audit --locked
+          ~/.cargo/bin/cargo-audit audit -D warnings --ignore RUSTSEC-2026-0370 --ignore RUSTSEC-2026-0371 --ignore RUSTSEC-2026-0372
