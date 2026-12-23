@@ -178,7 +178,7 @@ pub fn parse_video(e: &Value) -> Option<Video> {
 }
 
 /// "20261205": the day (UTC) of a Unix time, as yt-dlp writes `upload_date` (H. Hinnant's civil_from_days).
-fn ymd(t: u64) -> String {
+pub(crate) fn ymd(t: u64) -> String {
     let z = (t / 86_400) as i64 + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;

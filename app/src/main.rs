@@ -7,6 +7,7 @@
 
 mod jobs;
 mod migrate;
+mod notices;
 mod watch;
 mod widgets;
 
@@ -21,7 +22,8 @@ use apollo_core::rss::Rss;
 use apollo_core::ytdlp::YtDlp;
 use apollo_core::{import, Extractor};
 use eframe::egui::{self, vec2, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, Rect, RichText, Sense, Stroke};
-use jobs::{DlState, Download, Msg, Pictures};
+use jobs::{DlState, Download, Msg, Pictures, Saver};
+use notices::Notices;
 use theme::Palette;
 use widgets::{columns, texture, video_card, CardClick, Tex};
 use yggdrasil_ui::{chrome, theme};
@@ -113,6 +115,8 @@ struct App {
     /// the subscriptions feed's first source (yt-dlp's listing behind it)
     rss: Arc<Rss>,
     lib: Library,
+    saver: Saver,
+    notices: Notices,
     conf: Conf,
     pictures: Pictures,
     images: HashMap<String, Option<PathBuf>>,
@@ -167,16 +171,20 @@ impl App {
         theme::apply(ctx, dark, accent);
         let x = Arc::new(YtDlp::default());
         let ytdlp_ok = x.available();
+        let dir = library_dir();
+        let (lib, mut files, found) = Library::open(&dir);
         let mut app = App {
             pal: theme::palette_for(dark, accent),
             page: Page::Home,
             back: vec![],
             pictures: Pictures::start(tx.clone(), ctx.clone(), 6),
+            saver: Saver::start(move |lib| files.save(lib), tx.clone(), ctx.clone()),
             tx,
             rx,
             x,
             rss: Arc::new(Rss::default()),
-            lib: Library::open(&library_dir()),
+            lib,
+            notices: Notices::new(&dir, found),
             conf: Conf::load(),
             images: HashMap::new(),
             search: String::new(),
@@ -322,7 +330,7 @@ impl App {
                         self.refreshing = None;
                         self.lib.refreshed = library::now();
                     }
-                    let _ = self.lib.save();
+                    self.save_library();
                 }
                 Msg::Played(r) => {
                     self.note = match r {
@@ -330,6 +338,7 @@ impl App {
                         Err(e) => format!("Could not play: {e}"),
                     }
                 }
+                Msg::Saved(unsaved) => self.notices.saved(unsaved),
             }
         }
         if self.refreshing.is_some() || self.downloads.iter().any(|d| d.lock().map(|d| d.state == DlState::Running).unwrap_or(false)) {
@@ -338,6 +347,11 @@ impl App {
     }
 
     // ------------------------------------------------------------ actions
+
+    /// The library to its files, off this thread; what cannot be written comes back as `Msg::Saved`.
+    fn save_library(&self) {
+        self.saver.save(&self.lib);
+    }
 
     /// Every subscription's latest videos, eight channels at a time (one small request each); the home page keeps the saved feed
     /// until they are all in, then takes them at once.
@@ -424,7 +438,7 @@ impl App {
         match watch::Now::start(d.clone(), audio, start, self.volume, self.muted, ctx) {
             Ok(n) => {
                 self.lib.watched(d.video.clone(), start.map(|s| s as u64));
-                let _ = self.lib.save();
+                self.save_library();
                 self.now = Some(n);
                 self.note = if start.is_some_and(|s| s > 0.0) { "Going on where you stopped".into() } else { String::new() };
                 if !audio {
@@ -454,7 +468,7 @@ impl App {
             self.volume = n.volume;
             self.muted = n.muted;
             self.lib.watched(n.details.video.clone(), pos);
-            let _ = self.lib.save();
+            self.save_library();
         }
         if self.full {
             self.full = false;
@@ -540,7 +554,7 @@ impl App {
             let (rss, x, per) = (self.rss.clone(), self.x.clone(), self.conf.per_channel);
             jobs::spawn(&self.tx, ctx, move || Msg::FeedDone(vec![library::latest(&*rss, &*x, &c, per)], false));
         }
-        let _ = self.lib.save();
+        self.save_library();
     }
 
     fn import_file(&mut self, path: &std::path::Path, ctx: &egui::Context) {
@@ -548,7 +562,7 @@ impl App {
             Ok(t) => {
                 let subs = import::subscriptions(&t);
                 let new = subs.into_iter().filter(|c| self.lib.subscribe(c.clone())).count();
-                let _ = self.lib.save();
+                self.save_library();
                 self.note = if new == 0 {
                     format!("No new channels in {}", path.display())
                 } else {
@@ -845,7 +859,7 @@ impl App {
         }
         if let Some(id) = drop {
             self.lib.unsubscribe(&id);
-            let _ = self.lib.save();
+            self.save_library();
         }
     }
 
@@ -1035,7 +1049,7 @@ impl App {
             let saved = self.lib.is_saved(&v.id);
             if widgets::pill(ui, &self.pal, if saved { "Saved" } else { "Save" }, false).clicked() {
                 self.lib.toggle_saved(&v);
-                let _ = self.lib.save();
+                self.save_library();
             }
         });
         self.status_line(ui);
@@ -1186,7 +1200,7 @@ impl App {
         self.section(ui, "History");
         if ui.button("Clear the watch history").clicked() {
             self.lib.clear_history();
-            let _ = self.lib.save();
+            self.save_library();
             self.note = "History cleared".into();
         }
         self.status_line(ui);
@@ -1312,6 +1326,7 @@ impl eframe::App for App {
                 });
             });
 
+        let mut notices = 0.0;
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(pal.bg).inner_margin(Margin { left: 28, right: 12, top: 6, bottom: 18 }))
             .show(ui, |ui| {
@@ -1324,8 +1339,10 @@ impl eframe::App for App {
                     chrome::drag_area(ui, ui.available_width() - chrome::controls_width());
                     chrome::window_controls(ui, &pal);
                 });
+                let width = (ui.available_width() - 20.0).min(1400.0);
+                notices = self.notices.bar(ui, &pal, width);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt(format!("{:?}", self.page)).show(ui, |ui| {
-                    ui.set_max_width((ui.available_width() - 20.0).min(1400.0));
+                    ui.set_max_width(width);
                     match self.page.clone() {
                         Page::Home => self.page_home(ui, &ctx),
                         Page::Subscriptions => self.page_subscriptions(ui, &ctx),
@@ -1350,7 +1367,7 @@ impl eframe::App for App {
             if self.page != Page::Video(id) {
                 let thumb_url = self.now.as_ref().and_then(|n| n.details.video.thumbnail.clone());
                 let tex = self.tex(ui, thumb_url.as_deref());
-                let ask = self.now.as_mut().map(|n| n.mini(&ctx, &pal, tex.as_ref())).unwrap_or(watch::Ask::Nothing);
+                let ask = self.now.as_mut().map(|n| n.mini(&ctx, &pal, tex.as_ref(), notices)).unwrap_or(watch::Ask::Nothing);
                 self.handle(ask, &ctx);
             }
         }
@@ -1358,8 +1375,15 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
-        // remember where it stopped
+        // remember where it stopped; the program ends once that, and what an earlier save could not write, is on the disk
         self.stop_now();
+        self.saver.finish();
+        // no window is left to say what still could not be saved: `saved` writes it to the log
+        for m in self.rx.try_iter() {
+            if let Msg::Saved(unsaved) = m {
+                self.notices.saved(unsaved);
+            }
+        }
     }
 }
 
