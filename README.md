@@ -41,7 +41,11 @@ Playing: YouTube refuses stream requests that do not come from the kind of clien
 yt-dlp downloads the streams into `~/.cache/yggdrasil-player/streams` and the player (libVLC, the same engine as yggdrasil-player)
 plays from that file while it fills, through a relay on 127.0.0.1. A jump to a part not downloaded yet waits for it; the files are
 deleted when playing stops. Your subscriptions, history and saved videos are in `~/.local/share/yggdrasil/apollo`; settings in
-`~/.config/yggdrasil/apollo.conf`.
+`~/.config/yggdrasil/apollo.conf`. No account keeps a copy of those lists, so Apollo never writes over one it could not read: a
+damaged file is kept beside the others under a name that says so (`history.damaged-2026-12-05-170020Z.json`, the time in UTC) and its
+list starts empty (close Apollo before you put a mended one back under its old name); a file that cannot be read at all stays as it
+is, and that list is not saved until Apollo starts again and can read it. The window says which list it was, and says so too when
+one could not be saved.
 
 Written from the features of NewPipe (GPL-3.0) and OpenTubeX (AGPL-3.0), not from their code.
 

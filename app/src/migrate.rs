@@ -11,6 +11,9 @@
 //! copy is the one the app went on using, and Huginn's files fill in only what is still missing. `apollo --migrate` does only this
 //! and prints what it did.
 //!
+//! A damaged file of the library gets another name when the library is opened (apollo-core), which frees its place: at the next start
+//! the copy an old name still has moves in there, unless a new list was begun meanwhile.
+//!
 //! This module goes away with the `ratatoskr` and `huginn` commands (links the package keeps through the first release after 1.0.0)
 //! in the release after that, once the machines that had either name have started Apollo once.
 
@@ -433,6 +436,37 @@ mod tests {
         assert_eq!(read(&p.home.join("Videos/Huginn/both.mp4")), "huginn's both");
         assert!(kept(&said, &p.home.join("Videos/Huginn/both.mp4"), &p.home.join("Videos/Apollo/both.mp4")), "{said:?}");
         assert!(!p.config.join("apollo.conf").exists());
+    }
+
+    /// Whether the older copy moves in or a new list was begun, nothing is lost.
+    #[test]
+    fn a_damaged_library_file_makes_way_for_an_older_copy() {
+        use apollo_core::library::{Library, List, Trouble};
+        use apollo_core::model::Channel;
+        let list = |id: &str| format!(r#"[{{"id":"{id}","name":"{id}","avatar":null,"followers":null}}]"#);
+        let cut = &list("ratatoskr")[..20];
+        for begun in [false, true] {
+            let (_r, p) = root("damaged");
+            let (dir, older) = (p.data.join("apollo"), p.data.join("huginn/subscriptions.json"));
+            put(&p.data.join("ratatoskr/subscriptions.json"), cut);
+            put(&older, &list("huginn"));
+            // Ratatoskr's file moves first, and it is the damaged one
+            run(&p);
+            let (mut lib, mut files, found) = Library::open(&dir);
+            if begun {
+                lib.subscribe(Channel { id: "begun".into(), ..Default::default() });
+            }
+            assert!(files.save(&lib).is_empty());
+            let said = run(&p);
+            let kept = match &found[..] {
+                [Trouble::Kept(List::Subscriptions, name)] => dir.join(name),
+                _ => panic!("{found:?}"),
+            };
+            assert_eq!(read(&kept), cut);
+            let (lib, _, found) = Library::open(&dir);
+            assert_eq!((lib.subscriptions[0].id.as_str(), found), (if begun { "begun" } else { "huginn" }, vec![]), "{said:?}");
+            assert_eq!(older.exists(), begun);
+        }
     }
 
     #[test]

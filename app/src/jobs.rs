@@ -1,12 +1,14 @@
 //! Work off the window's thread: pictures (a few at a time, from YouTube's picture hosts only, into the cache), the extractor's
-//! answers, playback in yggdrasil-player and downloads through yt-dlp. Each sends a `Msg` back and wakes the window.
+//! answers, the library's files, playback in yggdrasil-player and downloads through yt-dlp. Each sends a `Msg` back and wakes the
+//! window.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
 
-use apollo_core::library::Fetched;
+use apollo_core::library::{Fetched, Library, Trouble};
 use apollo_core::model::{valid_video_id, Channel, Details, Video};
 use eframe::egui;
 
@@ -25,6 +27,8 @@ pub enum Msg {
     FeedDone(Vec<Fetched>, bool),
     /// Playback started, or why not
     Played(Result<String, String>),
+    /// The library was saved, but for these lists
+    Saved(Vec<Trouble>),
 }
 
 /// Where pictures may come from: YouTube's own picture hosts (thumbnails and channel pictures), over https.
@@ -127,6 +131,49 @@ impl Pictures {
             g.truncate(200);
         }
         cv.notify_one();
+    }
+}
+
+/// Writes the library's files on a thread of its own: each is flushed to the disk, and a slow or busy one takes many frames for that.
+pub struct Saver(Option<(Sender<Library>, JoinHandle<()>)>);
+
+impl Saver {
+    /// `write` writes the files and says which it could not (`Files::save`).
+    pub fn start(mut write: impl FnMut(&Library) -> Vec<Trouble> + Send + 'static, tx: Sender<Msg>, ctx: egui::Context) -> Saver {
+        let (give, given) = channel::<Library>();
+        let thread = std::thread::spawn(move || {
+            let mut left = None;
+            let mut save = |lib: Library| {
+                let unsaved = write(&lib);
+                left = (!unsaved.is_empty()).then_some(lib);
+                let _ = tx.send(Msg::Saved(unsaved));
+                ctx.request_repaint();
+            };
+            while let Ok(lib) = given.recv() {
+                // the newest has all that the ones before it have
+                save(given.try_iter().last().unwrap_or(lib));
+            }
+            // the window is closed. Only what could not be written is tried once more: anything else that differs from the files
+            // by now is not worth writing over what a second Apollo saved
+            if let Some(lib) = left {
+                let _ = tx.send(Msg::Saved(write(&lib)));
+            }
+        });
+        Saver(Some((give, thread)))
+    }
+
+    pub fn save(&self, lib: &Library) {
+        if let Some((give, _)) = &self.0 {
+            let _ = give.send(lib.clone());
+        }
+    }
+
+    /// Returns once everything given has been written; nothing can be given after it.
+    pub fn finish(&mut self) {
+        if let Some((give, thread)) = self.0.take() {
+            drop(give);
+            let _ = thread.join();
+        }
     }
 }
 
@@ -272,6 +319,68 @@ pub fn download(v: &Video, audio_only: bool, height: u32, folder: &Path, ctx: &e
 #[cfg(test)]
 mod tests {
     use super::*;
+    use apollo_core::library::List;
+    use std::time::Duration;
+
+    /// A disk that takes its time: saving returns at once all the same, what changed meanwhile is written in one go, and `finish`
+    /// waits for it. The window hears what each write came to.
+    #[test]
+    fn saving_does_not_wait_for_the_disk() {
+        let (tx, rx) = channel();
+        let (disk, gate) = channel::<()>();
+        let written = Arc::new(Mutex::new(vec![]));
+        let w = written.clone();
+        let write = move |lib: &Library| {
+            let _ = gate.recv_timeout(Duration::from_secs(5));
+            w.lock().unwrap().push(lib.saved.len());
+            vec![Trouble::Unsaved(List::Saved, format!("{} videos", lib.saved.len()))]
+        };
+        let mut saver = Saver::start(write, tx, egui::Context::default());
+        let mut lib = Library::default();
+        for n in 1..=4 {
+            lib.toggle_saved(&Video { id: format!("sav0000000{n}"), ..Default::default() });
+            saver.save(&lib);
+        }
+        assert_eq!(*written.lock().unwrap(), [0; 0], "the window waited for the disk");
+        drop(disk);
+        saver.finish();
+        let written = written.lock().unwrap().clone();
+        assert!(written.last() == Some(&4) && written.len() <= 2, "the newest state, and not every one before it: {written:?}");
+        let said: Vec<String> = rx
+            .try_iter()
+            .map(|m| match m {
+                Msg::Saved(t) => format!("{t:?}"),
+                _ => panic!("another message"),
+            })
+            .collect();
+        let want: Vec<String> = written.iter().map(|n| format!("[Unsaved(Saved, \"{n} videos\")]")).collect();
+        assert_eq!(said, want);
+    }
+
+    /// Closing the window writes again what could not be written, and nothing when all of it was: a second Apollo may have saved
+    /// since.
+    #[test]
+    fn closing_tries_again_only_what_failed() {
+        for (fails, want) in [(0, 1), (1, 2), (9, 2)] {
+            let (tx, rx) = channel();
+            let written = Arc::new(Mutex::new(0));
+            let w = written.clone();
+            let write = move |_: &Library| {
+                let mut n = w.lock().unwrap();
+                *n += 1;
+                if *n <= fails {
+                    vec![Trouble::Unsaved(List::Saved, "full".into())]
+                } else {
+                    vec![]
+                }
+            };
+            let mut saver = Saver::start(write, tx, egui::Context::default());
+            saver.save(&Library::default());
+            saver.finish();
+            assert_eq!(*written.lock().unwrap(), want, "{fails} writes fail");
+            assert_eq!(rx.try_iter().count(), want, "the window hears of each");
+        }
+    }
 
     #[test]
     fn pictures_only_from_youtube_hosts() {

@@ -361,14 +361,14 @@ impl Now {
 
     /// The small player in the corner while browsing: the picture, the title, play/pause, close. A click on the picture goes back to the
     /// video's page.
-    pub fn mini(&mut self, ctx: &egui::Context, pal: &Palette, thumb: Option<&crate::widgets::Tex>) -> Ask {
+    pub fn mini(&mut self, ctx: &egui::Context, pal: &Palette, thumb: Option<&crate::widgets::Tex>, above: f32) -> Ask {
         let mut ask = Ask::Nothing;
         let screen = ctx.content_rect();
         let w = 380.0;
         let h = w * 9.0 / 16.0;
         egui::Area::new(egui::Id::unique("apollo-mini"))
             .order(egui::Order::Foreground)
-            .fixed_pos(pos2(screen.right() - w - 24.0, screen.bottom() - h - 72.0))
+            .fixed_pos(pos2(screen.right() - w - 24.0, screen.bottom() - h - 72.0 - above))
             .show(ctx, |ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(w, h + 48.0), Sense::hover());
                 ui.painter().rect_filled(rect.expand(1.0), CornerRadius::same(13), pal.border);
