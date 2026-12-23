@@ -12,7 +12,7 @@ mod watch;
 mod widgets;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -86,15 +86,15 @@ impl Conf {
         std::fs::read_to_string(Self::path()).map(|t| Self::parse(&t)).unwrap_or_default()
     }
 
-    fn save(&self) {
+    /// A full disk or a power cut leaves the old file or the new one.
+    fn save(&self, path: &Path) -> std::io::Result<()> {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         let folder =
             self.folder.strip_prefix(&home).map(|r| format!("~/{}", r.display())).unwrap_or_else(|_| self.folder.display().to_string());
-        let _ = std::fs::create_dir_all(Self::path().parent().unwrap_or(&home));
-        let _ = std::fs::write(
-            Self::path(),
-            format!("# Apollo (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel),
-        );
+        let text =
+            format!("# Apollo (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel);
+        // where the file is a link, what it leads to is written and the link stays
+        library::write_file(&path.canonicalize().unwrap_or(path.into()), text.as_bytes())
     }
 }
 
@@ -165,14 +165,17 @@ fn library_dir() -> PathBuf {
 
 impl App {
     fn new(ctx: &egui::Context) -> App {
+        App::open(ctx, &library_dir(), Conf::load())
+    }
+
+    fn open(ctx: &egui::Context, dir: &Path, conf: Conf) -> App {
         let (tx, rx) = channel();
         let dark = theme::system_dark();
         let accent = theme::system_accent();
         theme::apply(ctx, dark, accent);
         let x = Arc::new(YtDlp::default());
         let ytdlp_ok = x.available();
-        let dir = library_dir();
-        let (lib, mut files, found) = Library::open(&dir);
+        let (lib, mut files, found) = Library::open(dir);
         let mut app = App {
             pal: theme::palette_for(dark, accent),
             page: Page::Home,
@@ -184,8 +187,8 @@ impl App {
             x,
             rss: Arc::new(Rss::default()),
             lib,
-            notices: Notices::new(&dir, found),
-            conf: Conf::load(),
+            notices: Notices::new(dir, found),
+            conf,
             images: HashMap::new(),
             search: String::new(),
             searched: String::new(),
@@ -1186,7 +1189,10 @@ impl App {
             ui.add(egui::Slider::new(&mut c.per_channel, PER_CHANNEL));
         });
         if c != self.conf {
-            c.save();
+            self.note = match c.save(&Conf::path()) {
+                Ok(()) => String::new(),
+                Err(e) => format!("The settings could not be saved: {}", library::why(&e)),
+            };
             self.conf = c;
         }
         self.section(ui, "Your subscriptions elsewhere");
@@ -1439,5 +1445,77 @@ mod tests {
         assert_eq!((c.quality, c.per_channel, c.folder.as_path()), (720, 10, std::path::Path::new("/data/v")));
         let d = Conf::parse("quality = 999\nper_channel = 20\n");
         assert_eq!((d.quality, d.per_channel), (Conf::default().quality, Conf::default().per_channel));
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("apollo-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// The settings are never written over in place: the old file is whole for whoever has it open, and a save that fails leaves it.
+    #[test]
+    fn settings_that_cannot_be_saved_are_not_lost() {
+        use std::io::Read;
+        let dir = folder("conf");
+        let p = dir.join("new/apollo.conf");
+        let conf = |quality| Conf { quality, per_channel: 7, folder: "/data/v".into() };
+        let read = || Conf::parse(&std::fs::read_to_string(&p).unwrap());
+        conf(720).save(&p).unwrap();
+        assert_eq!(read(), conf(720));
+        let mut old = std::fs::File::open(&p).unwrap();
+        conf(1440).save(&p).unwrap();
+        let mut text = String::new();
+        old.read_to_string(&mut text).unwrap();
+        assert_eq!((Conf::parse(&text), read()), (conf(720), conf(1440)));
+        // the new file cannot be made: a folder has its name
+        let tmp = p.with_extension(format!("tmp{}", std::process::id()));
+        std::fs::create_dir(&tmp).unwrap();
+        conf(360).save(&p).unwrap_err();
+        assert_eq!(read(), conf(1440));
+        std::fs::remove_dir(&tmp).unwrap();
+        // a link stays one
+        let link = dir.join("link.conf");
+        std::os::unix::fs::symlink(&p, &link).unwrap();
+        conf(480).save(&link).unwrap();
+        assert!(link.symlink_metadata().unwrap().is_symlink());
+        assert_eq!(read(), conf(480));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What the library's start found wrong and what a save could not write are on the window, whatever page it shows.
+    #[test]
+    fn the_window_says_what_the_librarys_files_report() {
+        let dir = folder("window");
+        std::fs::write(dir.join("history.json"), "[{").unwrap();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut app = App::open(&ctx, &dir, Conf::default());
+        app.page = Page::Settings;
+        let texts = |app: &mut App| {
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1240.0, 800.0)));
+            let mut out = ctx.run_ui(egui::RawInput { screen_rect, ..Default::default() }, |ui| {
+                eframe::App::ui(app, ui, &mut eframe::Frame::_new_kittest());
+            });
+            out.textures_delta.clear();
+            let nodes = out.platform_output.accesskit_update.expect("AccessKit is on").nodes;
+            nodes.into_iter().filter_map(|(_, n)| n.value().map(str::to_string)).collect::<Vec<_>>().join("\n")
+        };
+        texts(&mut app);
+        let said = texts(&mut app);
+        assert!(said.contains("Your watch history could not be read: the file is damaged."), "{said}");
+        assert!(!said.contains("could not be saved"), "{said}");
+        // a folder has the name of the list's file, so the save fails
+        std::fs::create_dir(dir.join("subscriptions.json")).unwrap();
+        app.lib.subscribe(Channel { id: "UC1".into(), name: "Made up".into(), ..Default::default() });
+        app.save_library();
+        let started = std::time::Instant::now();
+        while !texts(&mut app).contains("Your subscriptions could not be saved: ") {
+            assert!(started.elapsed().as_secs() < 20, "{}", texts(&mut app));
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        app.saver.finish();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
