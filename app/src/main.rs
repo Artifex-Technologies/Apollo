@@ -12,6 +12,7 @@ mod watch;
 mod widgets;
 
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -22,7 +23,7 @@ use apollo_core::rss::Rss;
 use apollo_core::ytdlp::YtDlp;
 use apollo_core::{import, Extractor};
 use eframe::egui::{self, vec2, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, Rect, RichText, Sense, Stroke};
-use jobs::{DlState, Download, Msg, Pictures, Saver};
+use jobs::{DlState, Download, Joined, Msg, Pictures, Saver};
 use notices::Notices;
 use theme::Palette;
 use widgets::{columns, texture, video_card, CardClick, Tex};
@@ -64,10 +65,15 @@ impl Conf {
         yggdrasil_conf::dirs::config().join("apollo.conf")
     }
 
+    /// What a line sets, and to what.
+    fn entry(line: &str) -> Option<(&str, &str)> {
+        line.split('#').next().unwrap_or("").split_once('=').map(|(k, v)| (k.trim(), v.trim()))
+    }
+
     fn parse(t: &str) -> Conf {
         let mut c = Conf::default();
         for line in t.lines() {
-            match line.split('#').next().unwrap_or("").split_once('=').map(|(k, v)| (k.trim(), v.trim())) {
+            match Self::entry(line) {
                 Some(("quality", v)) => {
                     c.quality = v.parse().ok().filter(|q| [360, 480, 720, 1080, 1440, 2160].contains(q)).unwrap_or(c.quality)
                 }
@@ -86,15 +92,41 @@ impl Conf {
         std::fs::read_to_string(Self::path()).map(|t| Self::parse(&t)).unwrap_or_default()
     }
 
-    /// A full disk or a power cut leaves the old file or the new one.
-    fn save(&self, path: &Path) -> std::io::Result<()> {
+    /// Writes what was changed here since `was` (what the file said last) into the file as it is now: another Apollo or you may have
+    /// changed the rest of it. What the file says then. A full disk or a power cut leaves the old file or the new one.
+    fn save(&self, was: &Conf, path: &Path) -> std::io::Result<Conf> {
+        // where the file is a link, what it leads to is written and the link stays
+        let path = path.canonicalize().unwrap_or(path.into());
+        let mut lines: Vec<String> = match std::fs::read_to_string(&path) {
+            Ok(t) => t.lines().map(str::to_string).collect(),
+            // not there, or no text: written anew
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::InvalidData) => vec![],
+            Err(e) => return Err(e),
+        };
+        let new = lines.is_empty();
+        if new {
+            lines.push("# Apollo (its Settings page)".into());
+        }
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         let folder =
             self.folder.strip_prefix(&home).map(|r| format!("~/{}", r.display())).unwrap_or_else(|_| self.folder.display().to_string());
-        let text =
-            format!("# Apollo (its Settings page)\nquality = {}\nper_channel = {}\nfolder = {folder}\n", self.quality, self.per_channel);
-        // where the file is a link, what it leads to is written and the link stays
-        library::write_file(&path.canonicalize().unwrap_or(path.into()), text.as_bytes())
+        for (key, value, changed) in [
+            ("quality", self.quality.to_string(), self.quality != was.quality),
+            ("per_channel", self.per_channel.to_string(), self.per_channel != was.per_channel),
+            ("folder", folder, self.folder != was.folder),
+        ] {
+            if !changed && !new {
+                continue;
+            }
+            // the last line counts, and what you wrote behind the value stays
+            match lines.iter_mut().rfind(|l| Self::entry(l).is_some_and(|(k, _)| k == key)) {
+                Some(l) => *l = format!("{key} = {value}{}", l.split_once('#').map(|(_, note)| format!(" #{note}")).unwrap_or_default()),
+                None => lines.push(format!("{key} = {value}")),
+            }
+        }
+        let text = lines.join("\n") + "\n";
+        library::write_file(&path, text.as_bytes())?;
+        Ok(Conf::parse(&text))
     }
 }
 
@@ -116,8 +148,12 @@ struct App {
     rss: Arc<Rss>,
     lib: Library,
     saver: Saver,
+    /// what saves found that another Apollo had changed, not taken over yet
+    joined: Vec<Arc<Joined>>,
     notices: Notices,
     conf: Conf,
+    /// what the settings file said when it was read or written last
+    conf_file: Conf,
     pictures: Pictures,
     images: HashMap<String, Option<PathBuf>>,
     search: String,
@@ -181,13 +217,15 @@ impl App {
             page: Page::Home,
             back: vec![],
             pictures: Pictures::start(tx.clone(), ctx.clone(), 6),
-            saver: Saver::start(move |lib| files.save(lib), tx.clone(), ctx.clone()),
+            joined: vec![],
+            saver: Saver::start(move |lib| (files.save(lib), files.joined()), tx.clone(), ctx.clone()),
             tx,
             rx,
             x,
             rss: Arc::new(Rss::default()),
             lib,
             notices: Notices::new(dir, found),
+            conf_file: conf.clone(),
             conf,
             images: HashMap::new(),
             search: String::new(),
@@ -341,8 +379,25 @@ impl App {
                         Err(e) => format!("Could not play: {e}"),
                     }
                 }
-                Msg::Saved(unsaved) => self.notices.saved(unsaved),
+                Msg::Saved(said, joined) => {
+                    self.joined.extend(joined);
+                    self.notices.saved(said);
+                }
             }
+        }
+        // never during a click, which is often what brings one back to this window: it is for what was under the pointer when it
+        // began, and that would be another channel's row, or Save would take a video off
+        if !ctx.input(|i| i.pointer.could_any_button_be_click()) {
+            for joined in std::mem::take(&mut self.joined) {
+                self.saver.take_over(&mut self.lib, &joined);
+            }
+        } else if !self.joined.is_empty() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        // another Apollo may have changed the lists while this window was not in use: a save takes that in, and writes nothing when
+        // there is nothing. Its thread looks at the files, not this one: a folder on the network can take its time to answer
+        if ctx.input(|i| i.events.contains(&egui::Event::WindowFocused(true))) {
+            self.save_library();
         }
         if self.refreshing.is_some() || self.downloads.iter().any(|d| d.lock().map(|d| d.state == DlState::Running).unwrap_or(false)) {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -354,6 +409,17 @@ impl App {
     /// The library to its files, off this thread; what cannot be written comes back as `Msg::Saved`.
     fn save_library(&self) {
         self.saver.save(&self.lib);
+    }
+
+    /// The settings changed here to their file; the others are from now on as they are there.
+    fn save_conf(&mut self, path: &Path) {
+        self.note = match self.conf.save(&self.conf_file, path) {
+            Ok(file) => {
+                (self.conf, self.conf_file) = (file.clone(), file);
+                String::new()
+            }
+            Err(e) => format!("The settings could not be saved: {}", library::why(&e)),
+        };
     }
 
     /// Every subscription's latest videos, eight channels at a time (one small request each); the home page keeps the saved feed
@@ -1189,11 +1255,8 @@ impl App {
             ui.add(egui::Slider::new(&mut c.per_channel, PER_CHANNEL));
         });
         if c != self.conf {
-            self.note = match c.save(&Conf::path()) {
-                Ok(()) => String::new(),
-                Err(e) => format!("The settings could not be saved: {}", library::why(&e)),
-            };
             self.conf = c;
+            self.save_conf(&Conf::path());
         }
         self.section(ui, "Your subscriptions elsewhere");
         if ui.button("Export for NewPipe").on_hover_text("Writes apollo-subscriptions.json into Downloads: NewPipe imports it").clicked() {
@@ -1381,13 +1444,14 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
-        // remember where it stopped; the program ends once that, and what an earlier save could not write, is on the disk
+        // remember where it stopped; the program ends once that, and whatever else is not in the files yet, is on the disk
         self.stop_now();
+        self.save_library();
         self.saver.finish();
         // no window is left to say what still could not be saved: `saved` writes it to the log
         for m in self.rx.try_iter() {
-            if let Msg::Saved(unsaved) = m {
-                self.notices.saved(unsaved);
+            if let Msg::Saved(said, _) = m {
+                self.notices.saved(said);
             }
         }
     }
@@ -1462,23 +1526,23 @@ mod tests {
         let p = dir.join("new/apollo.conf");
         let conf = |quality| Conf { quality, per_channel: 7, folder: "/data/v".into() };
         let read = || Conf::parse(&std::fs::read_to_string(&p).unwrap());
-        conf(720).save(&p).unwrap();
+        conf(720).save(&Conf::default(), &p).unwrap();
         assert_eq!(read(), conf(720));
         let mut old = std::fs::File::open(&p).unwrap();
-        conf(1440).save(&p).unwrap();
+        conf(1440).save(&conf(720), &p).unwrap();
         let mut text = String::new();
         old.read_to_string(&mut text).unwrap();
         assert_eq!((Conf::parse(&text), read()), (conf(720), conf(1440)));
         // the new file cannot be made: a folder has its name
         let tmp = p.with_extension(format!("tmp{}", std::process::id()));
         std::fs::create_dir(&tmp).unwrap();
-        conf(360).save(&p).unwrap_err();
+        conf(360).save(&conf(1440), &p).unwrap_err();
         assert_eq!(read(), conf(1440));
         std::fs::remove_dir(&tmp).unwrap();
         // a link stays one
         let link = dir.join("link.conf");
         std::os::unix::fs::symlink(&p, &link).unwrap();
-        conf(480).save(&link).unwrap();
+        conf(480).save(&conf(1440), &link).unwrap();
         assert!(link.symlink_metadata().unwrap().is_symlink());
         assert_eq!(read(), conf(480));
         std::fs::remove_dir_all(dir).unwrap();
@@ -1516,6 +1580,185 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         app.saver.finish();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A window and one frame of it; the texts that are in it then.
+    struct Window(App, egui::Context);
+
+    impl Window {
+        fn open(dir: &Path, conf: Conf) -> Window {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let mut app = App::open(&ctx, dir, conf);
+            app.page = Page::Subscriptions;
+            Window(app, ctx)
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) -> String {
+            self.nodes(events).iter().filter_map(|n| n.value()).collect::<Vec<_>>().join("\n")
+        }
+
+        fn nodes(&mut self, events: Vec<egui::Event>) -> Vec<egui::accesskit::Node> {
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1240.0, 800.0)));
+            let mut out = self.1.run_ui(egui::RawInput { screen_rect, events, ..Default::default() }, |ui| {
+                eframe::App::ui(&mut self.0, ui, &mut eframe::Frame::_new_kittest());
+            });
+            out.textures_delta.clear();
+            out.platform_output.accesskit_update.expect("AccessKit is on").nodes.into_iter().map(|(_, n)| n).collect()
+        }
+
+        /// Frame after frame until its texts are as asked.
+        fn until(&mut self, what: impl Fn(&str) -> bool) {
+            let started = std::time::Instant::now();
+            while !what(&self.frame(vec![])) {
+                assert!(started.elapsed().as_secs() < 20, "{}", self.frame(vec![]));
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+    }
+
+    /// APO-10: what is done in one window shows in the other once that has the keyboard, and is not taken back by its next save.
+    #[test]
+    fn a_window_shows_what_was_done_in_another() {
+        let dir = folder("two-windows");
+        let (mut a, mut b) = (Window::open(&dir, Conf::default()), Window::open(&dir, Conf::default()));
+        let made_up = |id: &str| Channel { id: id.into(), name: format!("Made up {id}"), ..Default::default() };
+        let on_the_disk = || Library::open(&dir).0.subscriptions;
+        let focus = |on| vec![egui::Event::WindowFocused(on)];
+        a.frame(focus(true));
+        a.frame(focus(false));
+        b.0.lib.subscribe(made_up("B"));
+        b.0.save_library();
+        b.until(|_| on_the_disk().len() == 1);
+        // nothing looks at the files until one goes back to the window
+        for _ in 0..20 {
+            assert!(!a.frame(vec![]).contains("Made up B"));
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        a.frame(focus(true));
+        a.until(|texts| texts.contains("Made up B"));
+        a.0.lib.unsubscribe("B");
+        a.0.lib.subscribe(made_up("A"));
+        a.0.save_library();
+        b.until(|_| on_the_disk() == [made_up("A")]);
+        // a save here before the window is looked at again
+        b.0.lib.subscribe(made_up("C"));
+        b.0.save_library();
+        b.until(|texts| texts.contains("Made up A") && !texts.contains("Made up B"));
+        assert_eq!(on_the_disk(), [made_up("A"), made_up("C")]);
+        for w in [&mut a, &mut b] {
+            eframe::App::on_exit(&mut w.0);
+        }
+        assert_eq!(on_the_disk(), [made_up("A"), made_up("C")], "a, which has not seen C, does not take it off");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Back to a window by a click on a channel's Unsubscribe: that channel goes, though the look at the files, which the same click
+    /// starts, finds one more above it before the button is up again.
+    #[test]
+    fn a_click_is_for_what_the_window_showed() {
+        let dir = folder("click");
+        let made_up = |id: &str| Channel { id: id.into(), name: format!("Made up {id}"), ..Default::default() };
+        let (mut other, mut files, _) = Library::open(&dir);
+        other.refreshed = library::now(); // so that nothing is fetched
+        for id in ["B", "C", "D"] {
+            other.subscribe(made_up(id));
+        }
+        assert_eq!(files.save(&other), []);
+        let mut w = Window::open(&dir, Conf::default());
+        w.frame(vec![]);
+        let nodes = w.nodes(vec![]);
+        let mut buttons: Vec<_> = nodes.iter().filter(|n| n.label() == Some("Unsubscribe")).filter_map(|n| n.bounds()).collect();
+        buttons.sort_by(|a, b| a.y0.total_cmp(&b.y0));
+        let pos = egui::pos2(buttons[1].x0 as f32 + 5.0, buttons[1].y0 as f32 + 5.0);
+        other.subscribe(made_up("A"));
+        assert_eq!(files.save(&other), []);
+        let button =
+            |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        w.frame(vec![egui::Event::PointerMoved(pos)]);
+        w.frame(vec![egui::Event::WindowFocused(true), button(true)]);
+        for _ in 0..20 {
+            w.frame(vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        w.frame(vec![button(false)]);
+        w.until(|texts| texts.contains("Made up A"));
+        // moved by its title bar, the window never hears that the button is up again: that holds nothing back
+        w.frame(vec![egui::Event::PointerMoved(egui::pos2(600.0, 15.0)), button(true)]);
+        w.frame(vec![egui::Event::PointerMoved(egui::pos2(600.0, 90.0)), egui::Event::PointerGone]);
+        other.subscribe(made_up("E"));
+        assert_eq!(files.save(&other), []);
+        w.frame(vec![egui::Event::WindowFocused(true)]);
+        w.until(|texts| texts.contains("Made up E"));
+        eframe::App::on_exit(&mut w.0);
+        assert_eq!(Library::open(&dir).0.subscriptions, ["A", "B", "D", "E"].map(made_up));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Closing the window writes what no click has saved (new facts from a channel's page), joined with what another Apollo saved.
+    #[test]
+    fn closing_saves_the_rest() {
+        let dir = folder("closing");
+        let channel = |followers| Channel { id: "A".into(), name: "Made up".into(), followers, ..Default::default() };
+        let (mut other, mut files, _) = Library::open(&dir);
+        other.subscribe(channel(None));
+        other.refreshed = library::now(); // so that nothing is fetched
+        assert_eq!(files.save(&other), []);
+        let mut w = Window::open(&dir, Conf::default());
+        other.toggle_saved(&Video { id: "other".into(), ..Default::default() });
+        assert_eq!(files.save(&other), []);
+        w.0.tx.send(Msg::Channel("A".into(), Ok((channel(Some(7)), vec![])))).unwrap();
+        w.frame(vec![]);
+        eframe::App::on_exit(&mut w.0);
+        let (lib, ..) = Library::open(&dir);
+        assert_eq!((&lib.subscriptions[..], lib.saved.len()), (&[channel(Some(7))][..], 1));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Two windows and you, each with another setting to change: all of it stays, and so does what else is in the file.
+    #[test]
+    fn settings_changed_elsewhere_stay() {
+        let dir = folder("conf-two");
+        let p = dir.join("apollo.conf");
+        let text = |quality, per_channel, folder: &str| {
+            format!("# mine\nquality = {quality} # the screen has no more\n\nper_channel = {per_channel}\nspeed = 2\nfolder = {folder}\n")
+        };
+        let read = || std::fs::read_to_string(&p).unwrap();
+        std::fs::write(&p, text(720, 10, "/data/v")).unwrap();
+        let [mut a, mut b] = [(); 2].map(|_| Window::open(&dir, Conf::parse(&read())).0);
+        a.conf.quality = 1440;
+        a.save_conf(&p);
+        assert_eq!((read(), a.note.as_str()), (text(1440, 10, "/data/v"), ""));
+        b.conf.per_channel = 5;
+        b.save_conf(&p);
+        assert_eq!((read(), b.conf.quality), (text(1440, 5, "/data/v"), 1440));
+        std::fs::write(&p, text(1440, 5, "/data/w")).unwrap();
+        // a save that fails is made up for by the next one
+        let tmp = p.with_extension(format!("tmp{}", std::process::id()));
+        std::fs::create_dir(&tmp).unwrap();
+        a.conf.quality = 360;
+        a.save_conf(&p);
+        assert_eq!((read(), a.conf.quality), (text(1440, 5, "/data/w"), 360));
+        assert!(a.note.starts_with("The settings could not be saved: "), "{}", a.note);
+        std::fs::remove_dir(&tmp).unwrap();
+        a.conf.per_channel = 12;
+        a.save_conf(&p);
+        assert_eq!((read(), &a.conf, a.note.as_str()), (text(360, 12, "/data/w"), &Conf::parse(&read()), ""));
+        // a file that cannot be read is left alone; root can read any
+        let allow = |mode| std::fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(mode)).unwrap();
+        allow(0o000);
+        a.conf.quality = 480;
+        if std::fs::read(&p).is_err() {
+            a.save_conf(&p);
+            assert_eq!(a.note, "The settings could not be saved: Permission denied");
+        }
+        allow(0o600);
+        assert_eq!(read(), text(360, 12, "/data/w"));
+        // one that is no text says nothing to keep
+        std::fs::write(&p, b"quality = 720 \xff").unwrap();
+        a.save_conf(&p);
+        assert_eq!(read(), "# Apollo (its Settings page)\nquality = 480\nper_channel = 12\nfolder = /data/w\n");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

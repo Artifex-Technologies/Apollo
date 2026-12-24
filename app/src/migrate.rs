@@ -12,7 +12,8 @@
 //! and prints what it did.
 //!
 //! A damaged file of the library gets another name when the library is opened (apollo-core), which frees its place: at the next start
-//! the copy an old name still has moves in there, unless a new list was begun meanwhile.
+//! the copy an old name still has moves in there, unless a new list was begun meanwhile. An Apollo that is open then joins it with the
+//! list it has.
 //!
 //! This module goes away with the `ratatoskr` and `huginn` commands (links the package keeps through the first release after 1.0.0)
 //! in the release after that, once the machines that had either name have started Apollo once.
@@ -56,13 +57,23 @@ pub fn run(p: &Places) -> Vec<String> {
     let mut said = vec![];
     let conf = p.config.join(format!("{}.conf", NEW.id));
     for old in OLD {
-        move_path(&p.data.join(old.id), &p.data.join(NEW.id), &mut said);
+        library(&p.data.join(old.id), &p.data.join(NEW.id), &mut said);
         move_path(&p.config.join(format!("{}.conf", old.id)), &conf, &mut said);
         move_path(&p.cache.join(old.id), &p.cache.join(NEW.id), &mut said);
     }
     downloads(p, &conf, &mut said);
     dock(&p.config.join("dock"), &mut said);
     said
+}
+
+/// The library's folder: merged under its lock. An Apollo that is open already and saves just then would write a list that had no
+/// file so far (or a damaged one, which has another name by now) over the copy that moves in there.
+fn library(from: &Path, to: &Path, said: &mut Vec<String>) {
+    let lock = if from.is_dir() && to.is_dir() { apollo_core::library::lock(to) } else { Ok(None) };
+    match lock {
+        Ok(_held) => move_path(from, to, said),
+        Err(busy) => said.push(format!("could not move {} to {}: {busy} (left where it is)", from.display(), to.display())),
+    }
 }
 
 /// `from` to `to` by a rename; a folder that is in both places is merged, entry by entry. Nothing in `to` is replaced.
@@ -467,6 +478,40 @@ mod tests {
             assert_eq!((lib.subscriptions[0].id.as_str(), found), (if begun { "begun" } else { "huginn" }, vec![]), "{said:?}");
             assert_eq!(older.exists(), begun);
         }
+    }
+
+    /// An Apollo is open and saves a list that had no file, when another one starts and finds an older copy for that place: whichever
+    /// comes first, neither is lost.
+    #[test]
+    fn an_older_copy_moves_in_beside_an_open_apollo() {
+        use apollo_core::library::{lock, Library};
+        use apollo_core::model::Channel;
+        let (_r, p) = root("open");
+        let (dir, older) = (p.data.join("apollo"), p.data.join("ratatoskr/subscriptions.json"));
+        let new = dir.join("subscriptions.json");
+        fs::create_dir_all(&dir).unwrap();
+        put(&older, "older");
+        let saves = lock(&dir).unwrap();
+        std::thread::scope(|s| {
+            let start = s.spawn(|| run(&p));
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            assert!(older.exists(), "it moved in during a save");
+            put(&new, "new");
+            drop(saves);
+            let said = start.join().unwrap();
+            assert!(kept(&said, &older, &new), "{said:?}");
+        });
+        assert_eq!((read(&older), read(&new)), ("older".into(), "new".into()));
+
+        fs::remove_file(&new).unwrap();
+        let (mut lib, mut files, _) = Library::open(&dir);
+        put(&older, r#"[{"id":"older","name":"older","avatar":null,"followers":null}]"#);
+        run(&p);
+        assert!(!older.exists() && new.exists());
+        lib.subscribe(Channel { id: "new".into(), name: "new".into(), ..Default::default() });
+        assert!(files.save(&lib).is_empty());
+        let ids: Vec<String> = Library::open(&dir).0.subscriptions.into_iter().map(|c| c.id).collect();
+        assert_eq!(ids, ["new", "older"]);
     }
 
     #[test]

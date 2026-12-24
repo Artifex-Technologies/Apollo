@@ -41,11 +41,19 @@ Playing: YouTube refuses stream requests that do not come from the kind of clien
 yt-dlp downloads the streams into `~/.cache/yggdrasil-player/streams` and the player (libVLC, the same engine as yggdrasil-player)
 plays from that file while it fills, through a relay on 127.0.0.1. A jump to a part not downloaded yet waits for it; the files are
 deleted when playing stops. Your subscriptions, history and saved videos are in `~/.local/share/yggdrasil/apollo`; settings in
-`~/.config/yggdrasil/apollo.conf`. No account keeps a copy of those lists, so Apollo never writes over one it could not read: a
-damaged file is kept beside the others under a name that says so (`history.damaged-2026-12-05-170020Z.json`, the time in UTC) and its
-list starts empty (close Apollo before you put a mended one back under its old name); a file that cannot be read at all stays as it
-is, and that list is not saved until Apollo starts again and can read it. The window says which list it was, and says so too when
-one could not be saved.
+`~/.config/yggdrasil/apollo.conf`.
+
+Two Apollos can be open at once (a YouTube link clicked elsewhere starts another one). What one of them saves is joined with what the
+other has saved, channel by channel and video by video, and a window shows it once you go back to it. What you take off in one is gone
+in both, unless you watched the same video again in the other meanwhile: then it stays in the history. An Apollo from before
+2026-12-24 that is still open joins nothing: its saves go over the others'. Nor can Apollo join what a program brings that keeps this
+folder the same on two computers: use one of them at a time.
+
+No account keeps a copy of those lists, so Apollo never writes over one it could not read: a damaged file is kept beside the others
+under a name that says so (`history.damaged-2026-12-05-170020Z.json`, the time in UTC), and its list starts empty, or goes on as the
+window has it when that happened while Apollo was open. A mended one can go back under its old name, also while Apollo is open: the
+list then goes on from there. A file that cannot be read at all stays as it is, and that list is not saved until Apollo starts again
+and can read it. The window says which list it was, and says so too when one could not be saved.
 
 Written from the features of NewPipe (GPL-3.0) and OpenTubeX (AGPL-3.0), not from their code.
 

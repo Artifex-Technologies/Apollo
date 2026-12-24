@@ -1,6 +1,6 @@
 //! What the window says about the library's files, on a bar below every page until it is dismissed: a file that was damaged or could
-//! not be read when Apollo started, and a list that cannot be saved. Each is said once: a save that goes on failing in the same way
-//! says nothing more.
+//! not be read when Apollo started, one that a save found damaged, and a list that cannot be saved. Each is said once: a save that
+//! goes on failing in the same way says nothing more.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,8 @@ pub struct Notices {
     dir: PathBuf,
     /// What the start found wrong with the files, until it is dismissed
     found: Vec<Trouble>,
+    /// The damaged files that saves have found since, until it is dismissed: the next save knows nothing of them
+    kept: Vec<Trouble>,
     /// What the last save could not write, and whether that is still to be read
     unsaved: Vec<Trouble>,
     show: bool,
@@ -21,14 +23,17 @@ pub struct Notices {
 
 impl Notices {
     pub fn new(dir: &Path, found: Vec<Trouble>) -> Notices {
-        let n = Notices { dir: dir.to_path_buf(), found, unsaved: vec![], show: false };
+        let n = Notices { dir: dir.to_path_buf(), found, kept: vec![], unsaved: vec![], show: false };
         n.log(&n.found);
         n
     }
 
-    /// What a save could not write (nothing, when all of the library is on the disk).
-    pub fn saved(&mut self, unsaved: Vec<Trouble>) {
+    /// What was wrong with the files in a save (nothing, when all of the library is on the disk).
+    pub fn saved(&mut self, said: Vec<Trouble>) {
+        let (kept, unsaved): (Vec<_>, Vec<_>) = said.into_iter().partition(|t| matches!(t, Trouble::Kept(..)));
         let news: Vec<Trouble> = unsaved.iter().filter(|t| !self.unsaved.contains(t)).cloned().collect();
+        self.kept.extend_from_slice(&kept);
+        self.log(&kept);
         self.log(&news);
         self.show = !unsaved.is_empty() && (self.show || !news.is_empty());
         self.unsaved = unsaved;
@@ -52,7 +57,9 @@ impl Notices {
         let dir = self.dir.display();
         match t {
             Trouble::Kept(list, file) => {
-                format!("{} could not be read: the file is damaged. It is kept as {file} in {dir}, and the list starts empty.", name(list))
+                let now =
+                    if self.kept.contains(t) { "Apollo goes on with the list as this window has it" } else { "the list starts empty" };
+                format!("{} could not be read: the file is damaged. It is kept as {file} in {dir}, and {now}.", name(list))
             }
             Trouble::Unreadable(list, why) => format!(
                 "{} could not be read: {why}. The file {dir}/{} is left as it is, and changes to this list are not saved until Apollo \
@@ -66,11 +73,12 @@ impl Notices {
 
     /// What is still to be read.
     fn lines(&self) -> Vec<String> {
-        self.found.iter().chain(self.unsaved.iter().filter(|_| self.show)).map(|t| self.text(t)).collect()
+        self.found.iter().chain(&self.kept).chain(self.unsaved.iter().filter(|_| self.show)).map(|t| self.text(t)).collect()
     }
 
     fn dismiss(&mut self) {
         self.found.clear();
+        self.kept.clear();
         self.show = false;
     }
 
@@ -161,6 +169,27 @@ mod tests {
         assert!(n.lines().is_empty(), "saved after all: nothing left to say");
         n.saved(full());
         assert_eq!(n.lines(), said);
+    }
+
+    /// A damaged file that a save found has its other name for good: that is to be read however the next saves go.
+    #[test]
+    fn a_file_damaged_since_the_start_is_said_until_ok() {
+        let mut n = Notices::new(Path::new(DIR), vec![]);
+        n.saved(vec![
+            Trouble::Kept(List::Saved, "saved.damaged-2026-12-05-170020Z.json".into()),
+            unsaved(List::Saved, "No space left on device"),
+        ]);
+        let kept = "Your saved videos could not be read: the file is damaged. It is kept as saved.damaged-2026-12-05-170020Z.json in \
+                    /home/example/.local/share/yggdrasil/apollo, and Apollo goes on with the list as this window has it.";
+        let full = "Your saved videos could not be saved: No space left on device. Apollo tries again at the next change.";
+        assert_eq!(n.lines(), [kept, full]);
+        for _click in 0..2 {
+            n.saved(vec![]);
+            assert_eq!(n.lines(), [kept]);
+        }
+        n.dismiss();
+        n.saved(vec![]);
+        assert!(n.lines().is_empty());
     }
 
     /// The bar below a page 700 wide: what it says, and a click on its OK.

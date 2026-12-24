@@ -27,8 +27,15 @@ pub enum Msg {
     FeedDone(Vec<Fetched>, bool),
     /// Playback started, or why not
     Played(Result<String, String>),
-    /// The library was saved, but for these lists
-    Saved(Vec<Trouble>),
+    /// The library was saved: what was wrong with its files, and what another Apollo had changed in them, for `Saver::take_over`
+    Saved(Vec<Trouble>, Option<Arc<Joined>>),
+}
+
+/// A save that found another Apollo's changes in the files: the library it was given, and what the two became. Numbered from 1.
+pub struct Joined {
+    number: usize,
+    given: Library,
+    now: Library,
 }
 
 /// Where pictures may come from: YouTube's own picture hosts (thumbnails and channel pictures), over https.
@@ -134,43 +141,71 @@ impl Pictures {
     }
 }
 
+/// A library to write, and the last join that is in it.
+type Given = (Library, usize);
+
 /// Writes the library's files on a thread of its own: each is flushed to the disk, and a slow or busy one takes many frames for that.
-pub struct Saver(Option<(Sender<Library>, JoinHandle<()>)>);
+pub struct Saver {
+    thread: Option<(Sender<Given>, JoinHandle<()>)>,
+    /// The last join the window has taken over
+    taken: usize,
+}
 
 impl Saver {
-    /// `write` writes the files and says which it could not (`Files::save`).
-    pub fn start(mut write: impl FnMut(&Library) -> Vec<Trouble> + Send + 'static, tx: Sender<Msg>, ctx: egui::Context) -> Saver {
-        let (give, given) = channel::<Library>();
+    /// `write` writes the files and says what was wrong with them (`Files::save`), and what the library became when another Apollo
+    /// had changed them (`Files::joined`).
+    pub fn start(
+        mut write: impl FnMut(&Library) -> (Vec<Trouble>, Option<Library>) + Send + 'static,
+        tx: Sender<Msg>,
+        ctx: egui::Context,
+    ) -> Saver {
+        let (give, given) = channel::<Given>();
         let thread = std::thread::spawn(move || {
             let mut left = None;
-            let mut save = |lib: Library| {
-                let unsaved = write(&lib);
-                left = (!unsaved.is_empty()).then_some(lib);
-                let _ = tx.send(Msg::Saved(unsaved));
+            let (mut joins, mut made): (Vec<Arc<Joined>>, usize) = (vec![], 0);
+            let mut save = |(mut lib, taken): Given| {
+                // given before the window took a join over, it lacks what the other Apollo added, and the files would lose that again
+                joins.retain(|j| j.number > taken);
+                for j in &joins {
+                    lib = Library::join(&j.given, &lib, &j.now);
+                }
+                let (said, now) = write(&lib);
+                let joined = now.map(|now| {
+                    made += 1;
+                    Arc::new(Joined { number: made, given: std::mem::take(&mut lib), now })
+                });
+                left = (!said.is_empty()).then(|| joined.as_ref().map_or(lib, |j| j.now.clone()));
+                joins.extend(joined.clone());
+                let _ = tx.send(Msg::Saved(said, joined));
                 ctx.request_repaint();
             };
             while let Ok(lib) = given.recv() {
                 // the newest has all that the ones before it have
                 save(given.try_iter().last().unwrap_or(lib));
             }
-            // the window is closed. Only what could not be written is tried once more: anything else that differs from the files
-            // by now is not worth writing over what a second Apollo saved
+            // the window is closed: what could not be written is tried once more
             if let Some(lib) = left {
-                let _ = tx.send(Msg::Saved(write(&lib)));
+                let _ = tx.send(Msg::Saved(write(&lib).0, None));
             }
         });
-        Saver(Some((give, thread)))
+        Saver { thread: Some((give, thread)), taken: 0 }
     }
 
     pub fn save(&self, lib: &Library) {
-        if let Some((give, _)) = &self.0 {
-            let _ = give.send(lib.clone());
+        if let Some((give, _)) = &self.thread {
+            let _ = give.send((lib.clone(), self.taken));
         }
+    }
+
+    /// The window's library goes on with what a save found; what has changed in it since the save was given stays.
+    pub fn take_over(&mut self, lib: &mut Library, joined: &Joined) {
+        *lib = Library::join(&joined.given, lib, &joined.now);
+        self.taken = joined.number;
     }
 
     /// Returns once everything given has been written; nothing can be given after it.
     pub fn finish(&mut self) {
-        if let Some((give, thread)) = self.0.take() {
+        if let Some((give, thread)) = self.thread.take() {
             drop(give);
             let _ = thread.join();
         }
@@ -333,7 +368,7 @@ mod tests {
         let write = move |lib: &Library| {
             let _ = gate.recv_timeout(Duration::from_secs(5));
             w.lock().unwrap().push(lib.saved.len());
-            vec![Trouble::Unsaved(List::Saved, format!("{} videos", lib.saved.len()))]
+            (vec![Trouble::Unsaved(List::Saved, format!("{} videos", lib.saved.len()))], None)
         };
         let mut saver = Saver::start(write, tx, egui::Context::default());
         let mut lib = Library::default();
@@ -349,7 +384,7 @@ mod tests {
         let said: Vec<String> = rx
             .try_iter()
             .map(|m| match m {
-                Msg::Saved(t) => format!("{t:?}"),
+                Msg::Saved(t, None) => format!("{t:?}"),
                 _ => panic!("another message"),
             })
             .collect();
@@ -357,8 +392,7 @@ mod tests {
         assert_eq!(said, want);
     }
 
-    /// Closing the window writes again what could not be written, and nothing when all of it was: a second Apollo may have saved
-    /// since.
+    /// Closing the window writes again what could not be written, and nothing when all of it was.
     #[test]
     fn closing_tries_again_only_what_failed() {
         for (fails, want) in [(0, 1), (1, 2), (9, 2)] {
@@ -368,11 +402,8 @@ mod tests {
             let write = move |_: &Library| {
                 let mut n = w.lock().unwrap();
                 *n += 1;
-                if *n <= fails {
-                    vec![Trouble::Unsaved(List::Saved, "full".into())]
-                } else {
-                    vec![]
-                }
+                let said = if *n <= fails { vec![Trouble::Unsaved(List::Saved, "full".into())] } else { vec![] };
+                (said, None)
             };
             let mut saver = Saver::start(write, tx, egui::Context::default());
             saver.save(&Library::default());
@@ -380,6 +411,64 @@ mod tests {
             assert_eq!(*written.lock().unwrap(), want, "{fails} writes fail");
             assert_eq!(rx.try_iter().count(), want, "the window hears of each");
         }
+    }
+
+    /// A save finds what another Apollo saved, and the window goes on meanwhile: what is changed until it takes that over stays, and
+    /// so does what the other one did, also when the window gives its next library, or closes, before it knows of that.
+    #[test]
+    fn a_window_goes_on_while_a_save_joins() {
+        let dir = std::env::temp_dir().join(format!("apollo-joining-{}", std::process::id()));
+        for closes in [false, true] {
+            let _ = std::fs::remove_dir_all(&dir);
+            let video = |id: &str| Video { id: id.into(), ..Default::default() };
+            let saved = |lib: &Library| lib.saved.iter().map(|v| v.id.clone()).collect::<Vec<_>>();
+            let in_the_file = || saved(&Library::open(&dir).0);
+            let (mut lib, mut files, _) = Library::open(&dir);
+            let (mut other, mut others_files, _) = Library::open(&dir);
+            other.toggle_saved(&video("other"));
+            assert_eq!(others_files.save(&other), []);
+
+            let (tx, rx) = channel();
+            let (starts, started) = channel::<()>();
+            let (go, gate) = channel::<()>();
+            let write = move |lib: &Library| {
+                let _ = starts.send(());
+                let _ = gate.recv_timeout(Duration::from_secs(20));
+                (files.save(lib), files.joined())
+            };
+            let answer = || match rx.recv_timeout(Duration::from_secs(20)) {
+                Ok(Msg::Saved(said, joined)) if said.is_empty() => joined,
+                _ => panic!("another answer"),
+            };
+            let mut saver = Saver::start(write, tx, egui::Context::default());
+            lib.toggle_saved(&video("one"));
+            saver.save(&lib);
+            started.recv().unwrap();
+            lib.toggle_saved(&video("two"));
+            saver.save(&lib);
+            go.send(()).unwrap();
+            let joined = answer().expect("the other one's video");
+            lib.toggle_saved(&video("three"));
+            if closes {
+                saver.save(&lib);
+                drop(go);
+                saver.finish();
+                assert_eq!(in_the_file(), ["three", "two", "one", "other"]);
+                continue;
+            }
+            saver.take_over(&mut lib, &joined);
+            assert_eq!(saved(&lib), ["three", "two", "one", "other"]);
+            go.send(()).unwrap();
+            assert!(answer().is_none(), "nothing new to take over");
+            assert_eq!(in_the_file(), ["two", "one", "other"], "as it was given");
+            // taken over once, it can be taken off
+            lib.toggle_saved(&video("other"));
+            saver.save(&lib);
+            drop(go);
+            saver.finish();
+            assert_eq!(in_the_file(), ["three", "two", "one"]);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
