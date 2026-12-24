@@ -31,6 +31,44 @@ pub struct Channel {
     pub followers: Option<u64>,
 }
 
+/// `a`, or the other's text where this one is empty.
+fn text(a: String, other: &str) -> String {
+    if a.is_empty() {
+        other.into()
+    } else {
+        a
+    }
+}
+
+impl Video {
+    /// These facts, and what they lack from the other's.
+    pub fn or(self, other: &Video) -> Video {
+        Video {
+            title: text(self.title, &other.title),
+            channel: text(self.channel, &other.channel),
+            channel_id: text(self.channel_id, &other.channel_id),
+            duration: self.duration.or(other.duration),
+            views: self.views.or(other.views),
+            published: self.published.or_else(|| other.published.clone()),
+            published_at: self.published_at.or(other.published_at),
+            thumbnail: self.thumbnail.or_else(|| other.thumbnail.clone()),
+            ..self
+        }
+    }
+}
+
+impl Channel {
+    /// These facts, and what they lack from the other's.
+    pub fn or(self, other: &Channel) -> Channel {
+        Channel {
+            id: self.id,
+            name: text(self.name, &other.name),
+            avatar: self.avatar.or_else(|| other.avatar.clone()),
+            followers: self.followers.or(other.followers),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Chapter {
     pub start: f64,
