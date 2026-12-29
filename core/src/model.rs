@@ -57,6 +57,23 @@ impl Video {
     }
 }
 
+/// How wide the picture is that every video has (hqdefault: 480 x 360, black above and below).
+const PLAIN_WIDTH: f32 = 480.0;
+
+/// The address of a video's picture for a place `width` pixels wide: where the plain one would be enlarged, the sharp one (hq720:
+/// 1280 x 720, about ten times the bytes). Not every video has that (`plain_picture`).
+pub fn picture_for(url: &str, width: f32) -> std::borrow::Cow<'_, str> {
+    match url.strip_suffix("/hqdefault.jpg") {
+        Some(video) if width > PLAIN_WIDTH => format!("{video}/hq720.jpg").into(),
+        _ => url.into(),
+    }
+}
+
+/// What stands in for a sharp picture that is not there.
+pub fn plain_picture(url: &str) -> Option<String> {
+    url.strip_suffix("/hq720.jpg").map(|video| format!("{video}/hqdefault.jpg"))
+}
+
 impl Channel {
     /// These facts, and what they lack from the other's.
     pub fn or(self, other: &Channel) -> Channel {
@@ -147,6 +164,19 @@ pub fn valid_channel_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_large_place_gets_the_sharp_picture() {
+        let plain = "https://i.ytimg.com/vi/3lJ5oT_JviI/hqdefault.jpg";
+        assert_eq!(picture_for(plain, 330.0), plain, "a card in the grid");
+        let sharp = picture_for(plain, 1100.0);
+        assert_eq!(sharp, "https://i.ytimg.com/vi/3lJ5oT_JviI/hq720.jpg");
+        assert_eq!(plain_picture(&sharp).as_deref(), Some(plain));
+        // (what a video's own page gives is its widest already)
+        for other in ["https://i.ytimg.com/vi/3lJ5oT_JviI/maxresdefault.jpg", "https://yt3.ggpht.com/a=s176"] {
+            assert_eq!((picture_for(other, 1100.0).as_ref(), plain_picture(other)), (other, None));
+        }
+    }
 
     #[test]
     fn texts() {

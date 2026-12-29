@@ -9,7 +9,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
 use apollo_core::library::{Fetched, Library, Trouble};
-use apollo_core::model::{valid_video_id, Channel, Details, Video};
+use apollo_core::model::{plain_picture, valid_video_id, Channel, Details, Video};
+use apollo_core::Extractor;
 use eframe::egui;
 
 pub enum Msg {
@@ -25,6 +26,8 @@ pub enum Msg {
     /// The latest videos of the channels asked for, merged into the feed at once: every subscription's at the end of a refresh
     /// (true), or a new subscription's (false)
     FeedDone(Vec<Fetched>, bool),
+    /// Videos whose lengths are known now (`fill_lengths`); None: that was the last
+    Lengths(Option<Vec<Video>>),
     /// Playback started, or why not
     Played(Result<String, String>),
     /// The library was saved: what was wrong with its files, and what another Apollo had changed in them, for `Saver::take_over`
@@ -59,8 +62,18 @@ pub fn cache_dir() -> PathBuf {
     yggdrasil_conf::dirs::cache().join("apollo")
 }
 
-/// Downloads a picture into the cache (size-limited); its path. The same picture is fetched once.
+/// Downloads a picture into the cache (size-limited); its path. The same picture is fetched once. For a sharp one that the video
+/// does not have, the plain one.
 pub fn fetch_picture(url: &str) -> Option<PathBuf> {
+    first_there(url, &cache_dir().join("img"), &by_curl)
+}
+
+fn first_there(url: &str, dir: &Path, get: &dyn Fn(&str, &Path) -> bool) -> Option<PathBuf> {
+    cached(url, dir, get).or_else(|| cached(&plain_picture(url)?, dir, get))
+}
+
+/// The picture in the cache folder, put there by `get` if it is not there yet.
+fn cached(url: &str, dir: &Path, get: &dyn Fn(&str, &Path) -> bool) -> Option<PathBuf> {
     if !picture_host_ok(url) {
         return None;
     }
@@ -68,8 +81,7 @@ pub fn fetch_picture(url: &str) -> Option<PathBuf> {
     for b in url.bytes() {
         h = (h ^ b as u64).wrapping_mul(1099511628211);
     }
-    let dir = cache_dir().join("img");
-    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::create_dir_all(dir);
     let ext = if url.contains(".webp") {
         "webp"
     } else if url.contains(".png") {
@@ -82,21 +94,41 @@ pub fn fetch_picture(url: &str) -> Option<PathBuf> {
         return Some(path);
     }
     let tmp = dir.join(format!("{h:016x}.part{}", std::process::id()));
-    let ok = std::process::Command::new("curl")
-        .args(["-fsSL", "--proto", "=https", "--max-time", "30", "--max-filesize", "4000000", "-o"])
-        .arg(&tmp)
-        .arg("--")
-        .arg(url)
-        .stdin(std::process::Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if ok && std::fs::rename(&tmp, &path).is_ok() {
+    if get(url, &tmp) && std::fs::rename(&tmp, &path).is_ok() {
         Some(path)
     } else {
         let _ = std::fs::remove_file(&tmp);
         None
     }
+}
+
+fn by_curl(url: &str, to: &Path) -> bool {
+    std::process::Command::new("curl")
+        .args(["-fsSL", "--proto", "=https", "--max-time", "30", "--max-filesize", "4000000", "-o"])
+        .arg(to)
+        .arg("--")
+        .arg(url)
+        .stdin(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Asks the listings of these channels for their latest `limit` videos' lengths, slowly: one yt-dlp at a time, with a pause after each,
+/// so that it is not noticed beside anything else. What does not answer is left out.
+pub fn fill_lengths(
+    channels: Vec<String>,
+    x: Arc<dyn Extractor>,
+    limit: usize,
+    pause: std::time::Duration,
+    tell: impl Fn(Option<Vec<Video>>),
+) {
+    for c in channels {
+        if let Ok((_, videos)) = x.channel(&c, limit) {
+            tell(Some(videos));
+        }
+        std::thread::sleep(pause);
+    }
+    tell(None);
 }
 
 /// Pictures to fetch, newest wish first (what is on screen now), by a few threads.
@@ -469,6 +501,55 @@ mod tests {
             assert_eq!(in_the_file(), ["three", "two", "one"]);
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_video_without_a_sharp_picture_shows_the_plain_one() {
+        let dir = std::env::temp_dir().join(format!("apollo-pictures-{}", std::process::id()));
+        let asked = Mutex::new(vec![]);
+        let get = |url: &str, to: &Path| {
+            asked.lock().unwrap().push(url.rsplit('/').next().unwrap().to_string());
+            !url.ends_with("AAAAAAAAAAA/hq720.jpg") && std::fs::write(to, url).is_ok()
+        };
+        let fetch = |id: &str| {
+            let path = first_there(&format!("https://i.ytimg.com/vi/{id}/hq720.jpg"), &dir, &get).unwrap();
+            std::fs::read_to_string(path).unwrap().rsplit('/').next().unwrap().to_string()
+        };
+        assert_eq!((fetch("BBBBBBBBBBB"), fetch("BBBBBBBBBBB")), ("hq720.jpg".into(), "hq720.jpg".into()));
+        assert_eq!(std::mem::take(&mut *asked.lock().unwrap()), ["hq720.jpg"], "fetched once");
+        // (one that is not there today may be tomorrow, so it is asked for again; the plain one is kept)
+        assert_eq!((fetch("AAAAAAAAAAA"), fetch("AAAAAAAAAAA")), ("hqdefault.jpg".into(), "hqdefault.jpg".into()));
+        assert_eq!(*asked.lock().unwrap(), ["hq720.jpg", "hqdefault.jpg", "hq720.jpg"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn lengths_are_asked_for_one_channel_after_the_other() {
+        use apollo_core::Error;
+        struct Site(Mutex<usize>);
+        impl Extractor for Site {
+            fn search(&self, _: &str, _: usize) -> Result<Vec<Video>, Error> {
+                unreachable!()
+            }
+            fn details(&self, _: &str, _: u32, _: bool) -> Result<Details, Error> {
+                unreachable!()
+            }
+            fn channel(&self, id: &str, limit: usize) -> Result<(Channel, Vec<Video>), Error> {
+                let running = self.0.try_lock().expect("one at a time");
+                assert_eq!(limit, 15);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                drop(running);
+                if id == "gone" {
+                    return Err(Error::Failed("no such channel".into()));
+                }
+                Ok((Channel::default(), vec![Video { id: id.into(), duration: Some(60), ..Default::default() }]))
+            }
+        }
+        let told = Mutex::new(vec![]);
+        let tell = |v: Option<Vec<Video>>| told.lock().unwrap().push(v.map(|v| v[0].id.clone()));
+        let channels = ["a", "gone", "b"].map(String::from).to_vec();
+        fill_lengths(channels, Arc::new(Site(Mutex::new(0))), 15, std::time::Duration::ZERO, tell);
+        assert_eq!(*told.lock().unwrap(), [Some("a".to_string()), Some("b".into()), None]);
     }
 
     #[test]

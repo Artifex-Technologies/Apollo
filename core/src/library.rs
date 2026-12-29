@@ -612,6 +612,29 @@ impl Library {
         f.into_iter().map(|x| &x.video).collect()
     }
 
+    /// The channels of the feed's newest `among` videos whose length is not known, the newest video's first: an RSS feed gives none.
+    pub fn lacking_lengths(&self, among: usize) -> Vec<String> {
+        let mut channels = vec![];
+        for v in self.feed().into_iter().take(among).filter(|v| v.duration.is_none() && !v.live) {
+            if !channels.contains(&v.channel_id) {
+                channels.push(v.channel_id.clone());
+            }
+        }
+        channels
+    }
+
+    /// Takes the lengths of these videos over into the lists, where one is lacking and nothing else; true when one was.
+    pub fn take_lengths(&mut self, videos: &[Video]) -> bool {
+        let lengths: HashMap<&str, u64> = videos.iter().filter_map(|v| Some((v.id.as_str(), v.duration?))).collect();
+        let lists = self.feed.iter_mut().map(|f| &mut f.video).chain(self.history.iter_mut().map(|w| &mut w.video)).chain(&mut self.saved);
+        let mut any = false;
+        for v in lists.filter(|v| v.duration.is_none()) {
+            v.duration = lengths.get(v.id.as_str()).copied();
+            any |= v.duration.is_some();
+        }
+        any
+    }
+
     /// Merges one channel's latest videos (newest first) into the feed; returns how many were new. A channel unsubscribed while
     /// its videos were on the way stays out.
     pub fn merge_channel(&mut self, channel: &Channel, videos: Vec<Video>, at: u64) -> usize {
@@ -747,6 +770,46 @@ mod tests {
 
     fn newest_first_by_upload(l: &Library) -> bool {
         l.feed().windows(2).all(|w| w[0].published_at >= w[1].published_at)
+    }
+
+    #[test]
+    fn lengths_come_into_the_lists_where_they_are_lacking() {
+        let vid =
+            |id: &str, ch: &str, at: u64| Video { id: id.into(), channel_id: ch.into(), published_at: Some(at), ..Default::default() };
+        let mut l = Library::default();
+        for ch in ["one", "two", "three"] {
+            l.subscribe(Channel { id: ch.into(), name: ch.into(), ..Default::default() });
+        }
+        let answer = |ch: &str, v: Vec<Video>| Ok((Channel { id: ch.into(), name: ch.into(), ..Default::default() }, v));
+        let live = Video { live: true, ..vid("live", "three", 90) };
+        let known = Video { duration: Some(5), ..vid("known", "three", 80) };
+        l.merge_all(
+            vec![
+                answer("one", vec![vid("a", "one", 50), vid("b", "one", 10)]),
+                answer("two", vec![vid("c", "two", 70)]),
+                answer("three", vec![live, known]),
+            ],
+            100,
+        );
+        l.watched(vid("a", "one", 50), Some(3));
+        l.toggle_saved(&vid("c", "two", 70));
+        assert_eq!(l.lacking_lengths(61), ["two", "one"], "the newest video's channel first, once, and none for a live one");
+        assert_eq!(l.lacking_lengths(3), ["two"], "only for what is shown");
+        let with = |id: &str, d: Option<u64>| Video { duration: d, title: "another".into(), ..vid(id, "x", 1) };
+        assert!(l.take_lengths(&[with("a", Some(60)), with("b", None), with("known", Some(9)), with("elsewhere", Some(9))]));
+        assert!(!l.take_lengths(&[with("a", Some(61))]), "one that is known stays");
+        let found: Vec<_> = l.feed().iter().map(|v| (v.id.clone(), v.duration, v.title.clone())).collect();
+        let is = |id: &str, d| (id.to_string(), d, String::new());
+        assert_eq!(
+            found,
+            [is("live", None), is("known", Some(5)), is("c", None), is("a", Some(60)), is("b", None)],
+            "and nothing else changes"
+        );
+        assert_eq!((l.history[0].video.duration, l.saved[0].duration), (Some(60), None));
+        assert_eq!(l.lacking_lengths(61), ["two", "one"]);
+        // an RSS answer, which has no lengths, leaves them
+        l.merge_all(vec![answer("one", vec![vid("a", "one", 50)])], 200);
+        assert_eq!(l.feed()[3].duration, Some(60));
     }
 
     #[test]
