@@ -18,7 +18,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use apollo_core::library::{self, Library};
-use apollo_core::model::{count_text, Channel, Details, Video};
+use apollo_core::model::{count_text, picture_for, Channel, Details, Video};
 use apollo_core::rss::Rss;
 use apollo_core::ytdlp::YtDlp;
 use apollo_core::{import, Extractor};
@@ -44,6 +44,8 @@ enum Page {
 
 /// Videos per channel in the feed: a channel's RSS feed lists its latest 15.
 const PER_CHANNEL: std::ops::RangeInclusive<usize> = 5..=15;
+/// How many of the feed's videos Home shows: the big card and those under it.
+const HOME_CARDS: usize = 61;
 
 /// ~/.config/yggdrasil/apollo.conf: `quality = 1080`, `per_channel = 15`, `folder = ~/Videos/Apollo`.
 #[derive(Clone, Debug, PartialEq)]
@@ -165,6 +167,8 @@ struct App {
     channels: HashMap<String, Loading<(Channel, Vec<Video>)>>,
     /// a refresh of the feed: (done, total) while it runs
     refreshing: Option<(usize, usize)>,
+    /// The lengths missing in the feed are being asked for (`fill_lengths`).
+    filling: bool,
     feed_errors: Vec<String>,
     downloads: Vec<Arc<Mutex<Download>>>,
     note: String,
@@ -235,6 +239,7 @@ impl App {
             details: HashMap::new(),
             channels: HashMap::new(),
             refreshing: None,
+            filling: false,
             feed_errors: vec![],
             downloads: vec![],
             note: String::new(),
@@ -295,6 +300,12 @@ impl App {
         }
     }
 
+    /// A video's picture for a place `width` wide.
+    fn video_tex(&mut self, ui: &egui::Ui, v: &Video, width: f32) -> Option<Tex> {
+        let url = picture_for(v.thumbnail.as_deref()?, width * ui.ctx().pixels_per_point());
+        self.tex(ui, Some(&url))
+    }
+
     fn tex(&mut self, ui: &egui::Ui, url: Option<&str>) -> Option<Tex> {
         let url = url?;
         match self.images.get(url) {
@@ -337,6 +348,9 @@ impl App {
                         }
                         let _ = pid;
                     }
+                    if r.as_ref().is_ok_and(|d| self.lib.take_lengths(std::slice::from_ref(&d.video))) {
+                        self.save_library();
+                    }
                     self.details.insert(
                         id,
                         match r {
@@ -371,6 +385,12 @@ impl App {
                         self.refreshing = None;
                         self.lib.refreshed = library::now();
                     }
+                    self.save_library();
+                    self.fill_lengths(ctx);
+                }
+                Msg::Lengths(Some(videos)) => _ = self.lib.take_lengths(&videos),
+                Msg::Lengths(None) => {
+                    self.filling = false;
                     self.save_library();
                 }
                 Msg::Played(r) => {
@@ -440,6 +460,22 @@ impl App {
             let got = library::fetch_latest(&subs, &*rss, &*x, per, 8, &progress);
             let _ = tx.send(Msg::FeedDone(got, true));
             ctx.request_repaint();
+        });
+    }
+
+    /// The lengths that the RSS feeds do not give, for the newest cards on Home, in the background after the feed is shown.
+    fn fill_lengths(&mut self, ctx: &egui::Context) {
+        let channels = self.lib.lacking_lengths(HOME_CARDS);
+        if self.filling || channels.is_empty() {
+            return;
+        }
+        self.filling = true;
+        let (x, tx, ctx, per) = (self.x.clone(), self.tx.clone(), ctx.clone(), self.conf.per_channel);
+        std::thread::spawn(move || {
+            jobs::fill_lengths(channels, x, per, std::time::Duration::from_secs(2), |videos| {
+                let _ = tx.send(Msg::Lengths(videos));
+                ctx.request_repaint();
+            });
         });
     }
 
@@ -670,7 +706,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 18.0;
                 for v in row {
-                    let tex = self.tex(ui, v.thumbnail.as_deref());
+                    let tex = self.video_tex(ui, v, w);
                     match video_card(ui, &self.pal, v, tex.as_ref(), w, with_channel) {
                         CardClick::Video => open = Some(v.clone()),
                         CardClick::Channel => channel = Some(v.channel_id.clone()),
@@ -692,7 +728,7 @@ impl App {
     fn hero(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, v: &Video, kicker: &str) {
         let w = ui.available_width();
         let (rect, resp) = ui.allocate_exact_size(vec2(w, 300.0), Sense::click());
-        let tex = self.tex(ui, v.thumbnail.as_deref());
+        let tex = self.video_tex(ui, v, w);
         widgets::picture(ui, rect, 16, tex.as_ref(), &self.pal);
         let (l, rw) = (rect.left(), rect.width());
         widgets::gradient_rounded(ui.painter(), rect, 16.0, |p| {
@@ -812,7 +848,7 @@ impl App {
         }
         if feed.len() > 1 {
             self.section(ui, "Latest from your subscriptions");
-            let rest: Vec<Video> = feed.into_iter().skip(1).take(60).collect();
+            let rest: Vec<Video> = feed.into_iter().take(HOME_CARDS).skip(1).collect();
             self.grid(ui, ctx, &rest, true);
         }
     }
