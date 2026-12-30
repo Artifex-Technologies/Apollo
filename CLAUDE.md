@@ -9,6 +9,6 @@ MAC address, account, cookie or token.
 - Yggdrasil's look and settings (`yggdrasil-ui`, `yggdrasil-conf`) and the player (`yggdrasil-player`) come from Yggdrasil's public
   repository, pinned by `rev` in `app/Cargo.toml`: move the rev (all three together) to take Yggdrasil's changes.
 - `cargo test --release` must pass; no test needs the network or YouTube.
-- The app had two earlier names (the README's history note). `app/src/migrate.rs` moves their files on every start until they are
+- The app had two earlier names (docs/DETAILS.md). `app/src/migrate.rs` moves their files on every start until they are
   gone; it and the old commands' links in `pkgbuild/PKGBUILD` stay through the first release after 1.0.0 and go in the one after.
 - `apollo-core` has no UI and no desktop-only code, so an iOS app can use it later.
