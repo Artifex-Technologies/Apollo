@@ -1348,6 +1348,7 @@ impl eframe::App for App {
             .resizable(false)
             .frame(egui::Frame::new().fill(pal.sidebar).inner_margin(Margin::symmetric(10, 10)))
             .show(ui, |ui| {
+                chrome::sidebar_start(ui, &pal);
                 ui.add_space(2.0);
                 let r = ui.add(
                     egui::TextEdit::singleline(&mut self.search)
@@ -1441,8 +1442,7 @@ impl eframe::App for App {
                             self.page = p;
                         }
                     }
-                    chrome::drag_area(ui, ui.available_width() - chrome::controls_width());
-                    chrome::window_controls(ui, &pal);
+                    chrome::strip_end(ui, &pal);
                 });
                 let width = (ui.available_width() - 20.0).min(1400.0);
                 notices = self.notices.bar(ui, &pal, width);

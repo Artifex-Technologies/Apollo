@@ -23,8 +23,8 @@ ACTIONS=(
     [playing]="$WINDOW; key space; wait 1; tap 1057 666; wait 1; pointer 1200 780; pointer-move 4 4; wait 1; scroll 5; wait 1; scroll 160; wait 1; pointer 1750 600; wait 1"
     [search]="$WINDOW"
     # a channel in the sidebar, while the video plays on in the corner
-    [channel]="$WINDOW; tap 380 602; pointer 1750 600; wait 2"
-    [subscriptions]="$WINDOW; tap 386 242; pointer 1750 600; wait 1"
+    [channel]="$WINDOW; tap 380 638; pointer 1750 600; wait 2"
+    [subscriptions]="$WINDOW; tap 386 278; pointer 1750 600; wait 1"
 )
 
 # Each picture starts from the same library, whatever the one before did to it.
