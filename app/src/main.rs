@@ -683,10 +683,18 @@ impl App {
 
     // ------------------------------------------------------------ page parts
 
-    fn heading(&self, ui: &mut egui::Ui, text: &str) {
-        ui.add_space(6.0);
-        ui.label(RichText::new(text).size(28.0).strong());
-        ui.add_space(8.0);
+    /// The page's name for the title strip; None where the page has a head of its own (a video, a channel).
+    fn title(&self) -> Option<String> {
+        Some(match &self.page {
+            Page::Home => "Home".into(),
+            Page::Subscriptions => "Subscriptions".into(),
+            Page::Saved => "Saved".into(),
+            Page::History => "History".into(),
+            Page::Downloads => "Downloads".into(),
+            Page::Search => format!("Results for \u{201c}{}\u{201d}", self.searched),
+            Page::Settings => "Settings".into(),
+            Page::Video(_) | Page::Channel(_) => return None,
+        })
     }
 
     fn section(&self, ui: &mut egui::Ui, text: &str) {
@@ -776,7 +784,6 @@ impl App {
     // ------------------------------------------------------------ pages
 
     fn page_home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        self.heading(ui, "Home");
         if !self.ytdlp_ok {
             ui.label(
                 RichText::new("yt-dlp is not installed, so Apollo cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).")
@@ -854,7 +861,6 @@ impl App {
     }
 
     fn page_subscriptions(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        self.heading(ui, "Subscriptions");
         ui.horizontal(|ui| {
             let busy = self.refreshing.is_some();
             if ui.add_enabled(!busy && !self.lib.subscriptions.is_empty(), egui::Button::new("Refresh")).clicked() {
@@ -969,7 +975,6 @@ impl App {
     }
 
     fn page_search(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        self.heading(ui, &format!("Results for \u{201c}{}\u{201d}", self.searched));
         self.found_channels_ui(ui, ctx);
         match self.results.clone() {
             None => {
@@ -1233,8 +1238,7 @@ impl App {
         self.grid(ui, ctx, &vids, false);
     }
 
-    fn page_list(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, title: &str, list: Vec<Video>, empty: &str) {
-        self.heading(ui, title);
+    fn page_list(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, list: Vec<Video>, empty: &str) {
         if list.is_empty() {
             ui.label(RichText::new(empty).color(self.pal.dim));
             return;
@@ -1243,7 +1247,6 @@ impl App {
     }
 
     fn page_downloads(&mut self, ui: &mut egui::Ui) {
-        self.heading(ui, "Downloads");
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("Into {}", self.conf.folder.display())).color(self.pal.dim));
             if ui.button("Open the folder").clicked() {
@@ -1276,7 +1279,6 @@ impl App {
     }
 
     fn page_settings(&mut self, ui: &mut egui::Ui) {
-        self.heading(ui, "Settings");
         let mut c = self.conf.clone();
         ui.horizontal(|ui| {
             ui.label("Picture quality, at most");
@@ -1437,13 +1439,28 @@ impl eframe::App for App {
             .frame(egui::Frame::new().fill(pal.bg).inner_margin(Margin { left: 28, right: 12, top: 6, bottom: 18 }))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!self.back.is_empty(), egui::Button::new("\u{2039}").min_size(vec2(30.0, 24.0))).clicked() {
+                    ui.set_min_height(30.0);
+                    let back = ui.add_enabled(!self.back.is_empty(), egui::Button::new("\u{2039}").min_size(vec2(30.0, 24.0)));
+                    if back.accessible_name("Back").clicked() {
                         if let Some(p) = self.back.pop() {
                             self.page = p;
                         }
                     }
+                    if let Some(title) = self.title() {
+                        ui.add_space(4.0);
+                        // (a long search is cut off, with room left to move the window by)
+                        let room = ui.available_width() - chrome::end_width(ui) - 60.0;
+                        let name = ui.scope(|ui| {
+                            ui.set_max_width(room);
+                            ui.add(egui::Label::new(RichText::new(title).size(20.0).strong()).selectable(false).truncate())
+                        });
+                        chrome::drag_by(ui, name.inner.rect, "title");
+                    }
                     chrome::strip_end(ui, &pal);
                 });
+                if self.title().is_some() {
+                    ui.add_space(8.0);
+                }
                 let width = (ui.available_width() - 20.0).min(1400.0);
                 notices = self.notices.bar(ui, &pal, width);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt(format!("{:?}", self.page)).show(ui, |ui| {
@@ -1456,11 +1473,11 @@ impl eframe::App for App {
                         Page::Channel(id) => self.page_channel(ui, &ctx, &id),
                         Page::Saved => {
                             let l = self.lib.saved.clone();
-                            self.page_list(ui, &ctx, "Saved", l, "Videos you save (on a video's page) are kept here.");
+                            self.page_list(ui, &ctx, l, "Videos you save (on a video's page) are kept here.");
                         }
                         Page::History => {
                             let l: Vec<Video> = self.lib.history.iter().map(|w| w.video.clone()).take(120).collect();
-                            self.page_list(ui, &ctx, "History", l, "Videos you play show up here.");
+                            self.page_list(ui, &ctx, l, "Videos you play show up here.");
                         }
                         Page::Downloads => self.page_downloads(ui),
                         Page::Settings => self.page_settings(ui),
