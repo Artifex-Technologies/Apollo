@@ -256,7 +256,7 @@ impl Held {
             }
             // an Apollo that knows no lock has done it just now, and says so
             Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return There::Unreadable(format!("the file is damaged, and cannot be renamed ({})", why(&e))),
+            Err(e) => return There::Unreadable(format!("the file is damaged and can't be renamed ({})", why(&e))),
         }
         self.stamp = None;
         There::Gone
@@ -368,7 +368,7 @@ fn locked(file: File, wait: Duration) -> Result<Option<File>, &'static str> {
             Ok(()) => return Ok(Some(file)),
             // a file system that knows no locks
             Err(TryLockError::Error(e)) if e.kind() != ErrorKind::Interrupted => return Ok(None),
-            Err(_) if started.elapsed() >= wait => return Err("another Apollo is saving"),
+            Err(_) if started.elapsed() >= wait => return Err("another Apollo window is saving"),
             // often: one that saves again and again leaves only short gaps
             Err(_) => std::thread::sleep(Duration::from_millis(1)),
         }
@@ -1162,7 +1162,7 @@ mod tests {
             add(&mut l, 1);
             assert_eq!(files.save(&l), []);
             assert_eq!(std::fs::read(&p).unwrap(), b"[{");
-            let why = "the file is damaged, and cannot be renamed (Permission denied)";
+            let why = "the file is damaged and can't be renamed (Permission denied)";
             assert_eq!(said, [Trouble::Unreadable(List::Saved, why.into())]);
             assert_eq!(in_folder(&d), ["feed.json", "history.json", "saved.json", "subscriptions.json"]);
         }
@@ -1831,7 +1831,7 @@ mod tests {
         a.lib.watched(vid("his00000002", TQ), None);
         a.lib.toggle_saved(&vid("sav00000002", TQ));
         for _ in 0..2 {
-            let busy = |list| Trouble::Unsaved(list, "another Apollo is saving".into());
+            let busy = |list| Trouble::Unsaved(list, "another Apollo window is saving".into());
             assert_eq!(a.save(), [busy(List::History), busy(List::Saved)]);
             assert_eq!(Library::open(&d).0, b.lib);
         }

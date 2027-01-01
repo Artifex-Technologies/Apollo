@@ -4,14 +4,14 @@ The short version is the [README](../README.md).
 
 ## What it does
 
-- **Home:** the newest videos from your subscriptions (no account: they are kept on this computer).
+- **Home:** the newest videos from your subscriptions (no account: they are kept on your computer).
 - **Search, channels, saved videos, history.**
 - **Play** inside the window, with the controls over the picture (Space, Left/Right 10 s, M, F full screen, Esc). Go elsewhere in the
   app and it keeps playing small in the corner, as on YouTube's phone apps; **pop out** moves it to yggdrasil-player's own window at
   the same second. **Listen** plays the sound only; **chapters** jump; a video watched before goes on where it stopped.
 - **Downloads** of a video or its sound into `~/Videos/Apollo`.
 - A channel's name on a video card opens the channel.
-- **Bring your subscriptions** from NewPipe (its export), FreeTube or OpenTubeX (`profiles.db`) or Google Takeout
+- **Import your subscriptions** from NewPipe (its export), FreeTube or OpenTubeX (`profiles.db`) or Google Takeout
   (`subscriptions.csv`); export them for NewPipe again.
 - `apollo LINK` opens a YouTube video or channel link (`--play` starts it, `--mini` starts it in the corner, `--mute` without sound);
   `apollo --search WORDS` searches.

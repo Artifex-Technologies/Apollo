@@ -14,7 +14,7 @@
 <p align="center"><img src="docs/pictures/home.png" width="860" alt="Home: the newest video from the subscribed channels on a wide card, and the next ones below it"></p>
 
 Apollo is the video app of the [Yggdrasil](https://github.com/Artifex-Technologies/Yggdrasil) desktop. **Your subscriptions, your history,
-and your saved videos stay on this computer.** Nobody else keeps a copy.
+and your saved videos stay on your computer.** Nobody else keeps a copy.
 
 ## What it does
 
@@ -22,7 +22,7 @@ and your saved videos stay on this computer.** Nobody else keeps a copy.
 - **Plays in the window,** goes on small in the corner while you look around, or moves to a window of its own.
 - **Listen** plays only the sound. Chapters jump, and a video goes on where you stopped.
 - **Downloads** a video or its sound into `~/Videos/Apollo`.
-- **Brings your subscriptions** from NewPipe, FreeTube, OpenTubeX, or Google Takeout, and gives them back for NewPipe.
+- **Imports your subscriptions** from NewPipe, FreeTube, OpenTubeX, or Google Takeout, and exports them for NewPipe.
 
 ## What it looks like
 

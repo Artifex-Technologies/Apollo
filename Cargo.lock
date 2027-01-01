@@ -4503,7 +4503,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 [[package]]
 name = "yggdrasil-conf"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=82d249ceb9dc40c04788b6efcdad9d21542c6fc2#82d249ceb9dc40c04788b6efcdad9d21542c6fc2"
 dependencies = [
  "libc",
 ]
@@ -4511,12 +4511,12 @@ dependencies = [
 [[package]]
 name = "yggdrasil-player"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=82d249ceb9dc40c04788b6efcdad9d21542c6fc2#82d249ceb9dc40c04788b6efcdad9d21542c6fc2"
 
 [[package]]
 name = "yggdrasil-ui"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=82d249ceb9dc40c04788b6efcdad9d21542c6fc2#82d249ceb9dc40c04788b6efcdad9d21542c6fc2"
 dependencies = [
  "eframe",
  "egui",
@@ -4534,7 +4534,7 @@ dependencies = [
 [[package]]
 name = "yggdrasil-wm"
 version = "0.1.0"
-source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=c8c22ac257d15525f3c98a6d4e36200685bc57cc#c8c22ac257d15525f3c98a6d4e36200685bc57cc"
+source = "git+https://github.com/Artifex-Technologies/Yggdrasil?rev=82d249ceb9dc40c04788b6efcdad9d21542c6fc2#82d249ceb9dc40c04788b6efcdad9d21542c6fc2"
 dependencies = [
  "yggdrasil-conf",
 ]

@@ -7,12 +7,12 @@ pkgver=1.0.0
 pkgrel=1
 # 1 as in Labyrinth's recipe before the move (kept through the renames)
 epoch=1
-pkgdesc="Apollo: videos without an account, in Yggdrasil's look"
+pkgdesc="Watch and download YouTube videos without an account, in Yggdrasil's look"
 arch=('x86_64')
 url='https://github.com/Artifex-Technologies/Apollo'
 license=('MPL-2.0')
 depends=('gcc-libs' 'wayland' 'libxkbcommon' 'yt-dlp' 'curl' 'yggdrasil-player>=0.1.0-3')
-optdepends=('ffmpeg: joins a downloaded picture and its sound into one file')
+optdepends=('ffmpeg: puts a downloaded video and its sound into one file')
 makedepends=('cargo' 'git')
 provides=('apollo' 'ratatoskr-git' 'huginn-git')
 conflicts=('apollo' 'ratatoskr-git' 'ratatoskr' 'huginn-git' 'huginn')

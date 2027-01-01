@@ -153,7 +153,7 @@ impl Now {
         } else {
             (v.clone().or_else(|| a.clone()), a.clone().filter(|_| v.is_some()))
         };
-        let main = main.ok_or("no stream to play")?;
+        let main = main.ok_or("YouTube sent no video or sound")?;
         let c = ctx.clone();
         let vlc = Player::open_stream_with(
             &main,
@@ -336,21 +336,21 @@ impl Now {
             ui,
             r - 30.0,
             if full { Icon::Windowed } else { Icon::FullScreen },
-            if full { "Leave full screen (Esc)" } else { "Full screen (F)" },
+            if full { "Exit full screen (Esc)" } else { "Full screen (F)" },
         ) {
             ask = Ask::FullScreen;
         }
-        if button(ui, r - 66.0, Icon::PopOut, "In its own window (yggdrasil-player), from here") {
+        if button(ui, r - 66.0, Icon::PopOut, "Continue in a separate window") {
             ask = Ask::PopOut;
         }
-        if !full && button(ui, r - 102.0, Icon::Minimize, "Small player in the corner: keep browsing") {
+        if !full && button(ui, r - 102.0, Icon::Minimize, "Keep playing in the corner") {
             ask = Ask::Minimize;
         }
         if button(
             ui,
             r - if full { 102.0 } else { 138.0 },
             if self.muted { Icon::Muted } else { Icon::Volume },
-            if self.muted { "Sound on (M)" } else { "Mute (M)" },
+            if self.muted { "Unmute (M)" } else { "Mute (M)" },
         ) {
             let m = !self.muted;
             self.set_muted(m);
@@ -405,7 +405,8 @@ impl Now {
                     icon(ui.painter(), r.center(), 28.0, which, pal.text);
                     resp.clicked()
                 };
-                if btn(ui, row.right() - 62.0, if self.playing() { Icon::Pause } else { Icon::Play }, "Play or pause") {
+                let (which, tip) = if self.playing() { (Icon::Pause, "Pause (Space)") } else { (Icon::Play, "Play (Space)") };
+                if btn(ui, row.right() - 62.0, which, tip) {
                     self.toggle();
                 }
                 if btn(ui, row.right() - 26.0, Icon::Close, "Stop") {

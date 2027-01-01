@@ -2,7 +2,7 @@
 Type=Application
 Name=Apollo
 GenericName=Video player
-Comment=Videos without an account: search, subscriptions, downloads
+Comment=Watch and download YouTube videos without an account
 Exec=apollo %u
 Icon=apollo
 Terminal=false
