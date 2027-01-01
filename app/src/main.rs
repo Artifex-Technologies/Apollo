@@ -1533,7 +1533,7 @@ fn main() -> eframe::Result {
             .with_decorations(false),
         ..Default::default()
     };
-    eframe::run_native(
+    yggdrasil_ui::drawing::run(
         "Apollo",
         options,
         Box::new(|cc| {
