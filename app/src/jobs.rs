@@ -275,7 +275,7 @@ pub fn sources(s: &apollo_core::model::Streams) -> (Option<String>, Option<Strin
 
 pub fn play(d: &Details, start: Option<f64>) -> Result<String, String> {
     let (v, a) = sources(&d.streams);
-    let video = v.clone().or_else(|| a.clone()).ok_or("no stream to play")?;
+    let video = v.clone().or_else(|| a.clone()).ok_or("YouTube sent no video or sound")?;
     let mut cmd = std::process::Command::new("yggdrasil-player");
     cmd.arg("--title").arg(&d.video.title);
     if let (Some(a), true) = (&a, v.is_some()) {
@@ -291,7 +291,7 @@ pub fn play(d: &Details, start: Option<f64>) -> Result<String, String> {
         cmd.arg("--referrer").arg(r);
     }
     cmd.arg("--").arg(video).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    cmd.spawn().map(|_| d.video.title.clone()).map_err(|_| "yggdrasil-player is not installed".to_string())
+    cmd.spawn().map(|_| d.video.title.clone()).map_err(|_| "Video Player (yggdrasil-player) isn't installed".to_string())
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -313,7 +313,7 @@ pub struct Download {
 pub fn download(v: &Video, audio_only: bool, height: u32, folder: &Path, ctx: &egui::Context) -> Arc<Mutex<Download>> {
     let d = Arc::new(Mutex::new(Download { video: v.clone(), audio_only, progress: 0.0, state: DlState::Running }));
     if !valid_video_id(&v.id) {
-        d.lock().unwrap().state = DlState::Failed("not a video id".into());
+        d.lock().unwrap().state = DlState::Failed("this isn't a YouTube video".into());
         return d;
     }
     let (job, ctx, folder, id) = (d.clone(), ctx.clone(), folder.to_path_buf(), v.id.clone());
@@ -333,7 +333,7 @@ pub fn download(v: &Video, audio_only: bool, height: u32, folder: &Path, ctx: &e
         let mut child = match child {
             Ok(c) => c,
             Err(_) => {
-                job.lock().unwrap().state = DlState::Failed("yt-dlp is not installed".into());
+                job.lock().unwrap().state = DlState::Failed("yt-dlp isn't installed".into());
                 ctx.request_repaint();
                 return;
             }
@@ -370,7 +370,7 @@ pub fn download(v: &Video, audio_only: bool, height: u32, folder: &Path, ctx: &e
                 err.lines()
                     .rev()
                     .find(|l| l.contains("ERROR"))
-                    .unwrap_or("the download stopped")
+                    .unwrap_or("yt-dlp stopped with an error")
                     .trim_start_matches("ERROR:")
                     .trim()
                     .chars()

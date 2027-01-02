@@ -8,11 +8,11 @@ license = "MPL-2.0"
 [dependencies]
 apollo-core = { path = "../core" }
 # the libVLC layer of yggdrasil-player: Apollo plays inside its window with the same code
-yggdrasil-player = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "c8c22ac257d15525f3c98a6d4e36200685bc57cc", default-features = false }
-yggdrasil-conf = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "c8c22ac257d15525f3c98a6d4e36200685bc57cc" }
+yggdrasil-player = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "82d249ceb9dc40c04788b6efcdad9d21542c6fc2", default-features = false }
+yggdrasil-conf = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "82d249ceb9dc40c04788b6efcdad9d21542c6fc2" }
 # Yggdrasil's look and settings, from its public repository, pinned: move the rev to take changes
-yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "c8c22ac257d15525f3c98a6d4e36200685bc57cc" }
+yggdrasil-ui = { git = "https://github.com/Artifex-Technologies/Yggdrasil", rev = "82d249ceb9dc40c04788b6efcdad9d21542c6fc2" }
 # eframe's features as Yggdrasil's packages/yggdrasil-ui/Cargo.toml lists them (no system_fonts, no winit title bars)
-eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "wayland", "wgpu", "x11"] }
-egui_extras = { version = "0.38.0", features = ["file", "image"] }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "wayland", "wgpu", "x11"] }
+egui_extras = { version = "0.38.1", features = ["file", "image"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }

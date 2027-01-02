@@ -199,6 +199,11 @@ fn video_id_in(link: &str) -> Option<String> {
     apollo_core::model::valid_video_id(&id).then_some(id)
 }
 
+/// "1 channel", "3 channels".
+fn channels_text(n: usize) -> String {
+    format!("{n} channel{}", if n == 1 { "" } else { "s" })
+}
+
 fn library_dir() -> PathBuf {
     yggdrasil_conf::dirs::data().join("apollo")
 }
@@ -340,7 +345,7 @@ impl App {
                         self.pending_play = None;
                         match &r {
                             Ok(d) => self.started(d, audio, start, ctx),
-                            Err(e) => self.note = format!("Could not play: {e}"),
+                            Err(e) => self.note = format!("Couldn't play the video: {e}"),
                         }
                         // a sound-only answer is not the video page's
                         if audio {
@@ -395,8 +400,8 @@ impl App {
                 }
                 Msg::Played(r) => {
                     self.note = match r {
-                        Ok(t) => format!("Playing \u{201c}{t}\u{201d} in the player"),
-                        Err(e) => format!("Could not play: {e}"),
+                        Ok(t) => format!("Playing \u{201c}{t}\u{201d} in Video Player"),
+                        Err(e) => format!("Couldn't play the video: {e}"),
                     }
                 }
                 Msg::Saved(said, joined) => {
@@ -438,7 +443,7 @@ impl App {
                 (self.conf, self.conf_file) = (file.clone(), file);
                 String::new()
             }
-            Err(e) => format!("The settings could not be saved: {}", library::why(&e)),
+            Err(e) => format!("Couldn't save the settings: {}", library::why(&e)),
         };
     }
 
@@ -525,7 +530,7 @@ impl App {
                 return;
             }
         }
-        self.note = if audio { "Getting the sound…".into() } else { "Getting the video…".into() };
+        self.note = if audio { "Loading the sound…".into() } else { "Loading the video…".into() };
         self.pending_play = Some((v.id.clone(), audio, start));
         if audio || !matches!(self.details.get(&v.id), Some(Loading::Waiting)) {
             let (x, id, q) = (self.x.clone(), v.id.clone(), self.conf.quality);
@@ -539,13 +544,13 @@ impl App {
     /// Starts playing inside the window (and goes to the video's page for a picture); a video watched before goes on where it stopped.
     fn started(&mut self, d: &Details, audio: bool, start: Option<f64>, ctx: &egui::Context) {
         self.stop_now();
-        let start = start.or_else(|| self.resume_point(&d.video));
+        let (start, note) = self.beginning(&d.video, start);
         match watch::Now::start(d.clone(), audio, start, self.volume, self.muted, ctx) {
             Ok(n) => {
                 self.lib.watched(d.video.clone(), start.map(|s| s as u64));
                 self.save_library();
                 self.now = Some(n);
-                self.note = if start.is_some_and(|s| s > 0.0) { "Going on where you stopped".into() } else { String::new() };
+                self.note = note.into();
                 if !audio {
                     self.details.insert(d.video.id.clone(), Loading::Ready(d.clone()));
                     self.go(Page::Video(d.video.id.clone()));
@@ -554,7 +559,15 @@ impl App {
                     self.page = Page::Home;
                 }
             }
-            Err(e) => self.note = format!("Could not play: {e}"),
+            Err(e) => self.note = format!("Couldn't play the video: {e}"),
+        }
+    }
+
+    /// Where a video starts, and what is said about it: at the chapter asked for, or else where it stopped the last time.
+    fn beginning(&self, v: &Video, asked: Option<f64>) -> (Option<f64>, &'static str) {
+        match asked.or_else(|| self.resume_point(v)) {
+            at @ Some(_) if asked.is_none() => (at, "Continuing where you left off"),
+            at => (at, ""),
         }
     }
 
@@ -668,16 +681,13 @@ impl App {
                 let subs = import::subscriptions(&t);
                 let new = subs.into_iter().filter(|c| self.lib.subscribe(c.clone())).count();
                 self.save_library();
-                self.note = if new == 0 {
-                    format!("No new channels in {}", path.display())
-                } else {
-                    format!("{new} channels added; getting their videos…")
-                };
+                self.note =
+                    if new == 0 { format!("No new channels in {}", path.display()) } else { format!("Added {}", channels_text(new)) };
                 if new > 0 {
                     self.refresh(ctx);
                 }
             }
-            Err(e) => self.note = format!("{}: {e}", path.display()),
+            Err(e) => self.note = format!("Couldn't open {}: {}", path.display(), library::why(&e)),
         }
     }
 
@@ -786,8 +796,10 @@ impl App {
     fn page_home(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if !self.ytdlp_ok {
             ui.label(
-                RichText::new("yt-dlp is not installed, so Apollo cannot reach any videos. Agora has it (or: sudo pacman -S yt-dlp).")
-                    .color(self.pal.red),
+                RichText::new(
+                    "Videos can't be loaded because yt-dlp isn't installed. Install it with sudo pacman -S yt-dlp, then reopen Apollo.",
+                )
+                .color(self.pal.red),
             );
             return;
         }
@@ -804,21 +816,21 @@ impl App {
             p.text(
                 rect.left_top() + vec2(28.0, 40.0),
                 Align2::LEFT_CENTER,
-                "No account needed",
+                "No account needed. Your subscriptions stay on your computer.",
                 FontId::proportional(12.5),
                 Color32::from_white_alpha(210),
             );
             p.text(
                 rect.left_top() + vec2(28.0, 82.0),
                 Align2::LEFT_CENTER,
-                "Subscribe to channels, here on this computer",
+                "Subscribe to channels you like",
                 FontId::proportional(28.0),
                 Color32::WHITE,
             );
             p.text(
                 rect.left_top() + vec2(28.0, 122.0),
                 Align2::LEFT_CENTER,
-                "Search for a channel, or bring your subscriptions from NewPipe, FreeTube or OpenTubeX.",
+                "Search for a channel, or import your subscriptions from another app.",
                 FontId::proportional(15.0),
                 Color32::from_white_alpha(225),
             );
@@ -842,9 +854,9 @@ impl App {
             ui.add_space(6.0);
         }
         if let Some(first) = feed.first().cloned() {
-            self.hero(ui, ctx, &first, &format!("NEW FROM {}", first.channel.to_uppercase()));
+            self.hero(ui, ctx, &first, &format!("New from {}", first.channel));
         } else if self.refreshing.is_none() {
-            ui.label(RichText::new("No videos yet: refresh on the Subscriptions page.").color(self.pal.dim));
+            ui.label(RichText::new("No videos yet. To check for new ones, choose Refresh on the Subscriptions page.").color(self.pal.dim));
         }
         self.status_line(ui);
         let unfinished: Vec<Video> =
@@ -868,7 +880,7 @@ impl App {
             }
             if let Some((d, t)) = self.refreshing {
                 ui.spinner();
-                ui.label(RichText::new(format!("{d} of {t}")).color(self.pal.dim));
+                ui.label(RichText::new(format!("{d} of {t} channels")).color(self.pal.dim));
             } else if self.lib.refreshed > 0 {
                 let mins = library::now().saturating_sub(self.lib.refreshed) / 60;
                 ui.label(
@@ -879,14 +891,14 @@ impl App {
         });
         if !self.feed_errors.is_empty() {
             ui.label(
-                RichText::new(format!("{} channels did not answer: {}", self.feed_errors.len(), self.feed_errors.join("; ")))
+                RichText::new(format!("Couldn't refresh {}. {}", channels_text(self.feed_errors.len()), self.feed_errors.join("; ")))
                     .color(self.pal.amber),
             );
         }
         self.status_line(ui);
 
-        self.section(ui, "Bring your subscriptions");
-        ui.label(RichText::new("From NewPipe (Settings > Content > Export subscriptions), FreeTube or OpenTubeX (profiles.db), or Google Takeout (subscriptions.csv).").color(self.pal.dim));
+        self.section(ui, "Import subscriptions");
+        ui.label(RichText::new("Choose the file with your subscriptions: NewPipe's export (Settings > Content > Export subscriptions), profiles.db from FreeTube or OpenTubeX, or subscriptions.csv from Google Takeout.").color(self.pal.dim));
         // export files that are already in Downloads, offered by name
         let downloads = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads");
         let mut found: Vec<PathBuf> = std::fs::read_dir(&downloads)
@@ -915,7 +927,7 @@ impl App {
             });
         }
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("Or the file's path").desired_width(360.0));
+            ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("Path to the file").desired_width(360.0));
             if ui.add_enabled(!self.import_path.trim().is_empty(), egui::Button::new("Import")).clicked() {
                 let t = self.import_path.trim();
                 let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
@@ -981,10 +993,10 @@ impl App {
                 ui.spinner();
             }
             Some(Err(e)) => {
-                ui.label(RichText::new(format!("The search did not work: {e}")).color(self.pal.red));
+                ui.label(RichText::new(format!("Couldn't search: {e}")).color(self.pal.red));
             }
             Some(Ok(list)) if list.is_empty() => {
-                ui.label(RichText::new("Nothing found").color(self.pal.dim));
+                ui.label(RichText::new("No videos found").color(self.pal.dim));
             }
             Some(Ok(list)) => {
                 // channels in the results lead to their page
@@ -996,7 +1008,7 @@ impl App {
                 }
                 ui.horizontal_wrapped(|ui| {
                     for (id, name) in seen.iter().take(8) {
-                        if ui.button(name).on_hover_text("The channel's page").clicked() {
+                        if ui.button(name).on_hover_text("Go to the channel").clicked() {
                             self.open_channel(id, ctx);
                         }
                     }
@@ -1031,10 +1043,10 @@ impl App {
                             ui.painter().circle_filled(r.center(), size / 2.0, self.pal.field);
                         }
                     }
-                    let mut open = resp.on_hover_text("The channel's page").clicked();
+                    let mut open = resp.on_hover_text("Go to the channel").clicked();
                     ui.vertical(|ui| {
                         let name = RichText::new(&c.name).size(if big { 20.0 } else { 15.0 }).strong();
-                        open |= ui.add(egui::Label::new(name).sense(Sense::click())).on_hover_text("The channel's page").clicked();
+                        open |= ui.add(egui::Label::new(name).sense(Sense::click())).on_hover_text("Go to the channel").clicked();
                         if let Some(f) = c.followers {
                             ui.label(RichText::new(format!("{} subscribers", count_text(f))).color(self.pal.dim));
                         }
@@ -1042,7 +1054,7 @@ impl App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let subscribed = self.lib.subscribed(&c.id);
                         if widgets::pill(ui, &self.pal, if subscribed { "Subscribed" } else { "Subscribe" }, !subscribed)
-                            .on_hover_text(if subscribed { "Click to unsubscribe" } else { "Its videos come to Home" })
+                            .on_hover_text(if subscribed { "Click to unsubscribe" } else { "Show its videos on Home" })
                             .clicked()
                         {
                             self.subscribe(c.clone(), ctx);
@@ -1064,7 +1076,7 @@ impl App {
         let d = match self.details.get(id) {
             Some(Loading::Ready(d)) => d.clone(),
             Some(Loading::Failed(e)) => {
-                ui.label(RichText::new(format!("This video could not be opened: {e}")).color(self.pal.red));
+                ui.label(RichText::new(format!("Couldn't open this video: {e}")).color(self.pal.red));
                 return;
             }
             _ => {
@@ -1125,7 +1137,7 @@ impl App {
             let subscribed = self.lib.subscribed(&v.channel_id);
             if !v.channel_id.is_empty()
                 && widgets::pill(ui, &self.pal, if subscribed { "Subscribed" } else { "Subscribe" }, !subscribed)
-                    .on_hover_text(if subscribed { "Click to unsubscribe" } else { "Its videos come to Home" })
+                    .on_hover_text(if subscribed { "Click to unsubscribe" } else { "Show its videos on Home" })
                     .clicked()
             {
                 self.subscribe(Channel { id: v.channel_id.clone(), name: v.channel.clone(), avatar: None, followers: d.followers }, ctx);
@@ -1145,16 +1157,16 @@ impl App {
             if widgets::pill(ui, &self.pal, "\u{25B6}  Play", true).clicked() {
                 self.play(&v, false, None, ctx);
             }
-            if widgets::pill(ui, &self.pal, "Listen", false).on_hover_text("The sound only").clicked() {
+            if widgets::pill(ui, &self.pal, "Listen", false).on_hover_text("Play only the sound").clicked() {
                 self.play(&v, true, None, ctx);
             }
-            if widgets::pill(ui, &self.pal, "Download", false).on_hover_text(format!("Into {}", self.conf.folder.display())).clicked() {
+            if widgets::pill(ui, &self.pal, "Download", false).on_hover_text(format!("Save to {}", self.conf.folder.display())).clicked() {
                 self.downloads.insert(0, jobs::download(&v, false, self.conf.quality, &self.conf.folder, ctx));
-                self.note = "Downloading: see Downloads".into();
+                self.note = "Downloading. You can see the progress in Downloads.".into();
             }
             if widgets::pill(ui, &self.pal, "Download sound", false).clicked() {
                 self.downloads.insert(0, jobs::download(&v, true, self.conf.quality, &self.conf.folder, ctx));
-                self.note = "Downloading: see Downloads".into();
+                self.note = "Downloading. You can see the progress in Downloads.".into();
             }
             let saved = self.lib.is_saved(&v.id);
             if widgets::pill(ui, &self.pal, if saved { "Saved" } else { "Save" }, false).clicked() {
@@ -1197,7 +1209,7 @@ impl App {
         let (c, vids) = match self.channels.get(id) {
             Some(Loading::Ready(x)) => x.clone(),
             Some(Loading::Failed(e)) => {
-                ui.label(RichText::new(format!("This channel could not be opened: {e}")).color(self.pal.red));
+                ui.label(RichText::new(format!("Couldn't open this channel: {e}")).color(self.pal.red));
                 return;
             }
             _ => {
@@ -1248,31 +1260,32 @@ impl App {
 
     fn page_downloads(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Into {}", self.conf.folder.display())).color(self.pal.dim));
-            if ui.button("Open the folder").clicked() {
+            ui.label(RichText::new(format!("Downloads are saved in {}", self.conf.folder.display())).color(self.pal.dim));
+            if ui.button("Open folder").clicked() {
                 let _ = std::fs::create_dir_all(&self.conf.folder);
                 let _ = std::process::Command::new("xdg-open").arg(&self.conf.folder).stdin(std::process::Stdio::null()).spawn();
             }
         });
         if self.downloads.is_empty() {
             ui.label(
-                RichText::new("Nothing downloaded in this session. A video's page has Download and Download sound.").color(self.pal.dim),
+                RichText::new("No downloads since you opened Apollo. To download a video, open it and choose Download or Download sound.")
+                    .color(self.pal.dim),
             );
         }
         for d in self.downloads.clone() {
             let d = d.lock().map(|d| d.clone()).ok();
             let Some(d) = d else { continue };
             ui.add_space(6.0);
-            ui.label(RichText::new(format!("{}{}", d.video.title, if d.audio_only { " (sound)" } else { "" })).strong());
+            ui.label(RichText::new(format!("{}{}", d.video.title, if d.audio_only { " (sound only)" } else { "" })).strong());
             match &d.state {
                 DlState::Running => {
                     ui.add(egui::ProgressBar::new(d.progress).show_percentage());
                 }
                 DlState::Done => {
-                    ui.label(RichText::new("Done").color(self.pal.green));
+                    ui.label(RichText::new("Finished").color(self.pal.green));
                 }
                 DlState::Failed(e) => {
-                    ui.label(RichText::new(format!("Stopped: {e}")).color(self.pal.red));
+                    ui.label(RichText::new(format!("Couldn't download it: {e}")).color(self.pal.red));
                 }
             }
         }
@@ -1281,7 +1294,7 @@ impl App {
     fn page_settings(&mut self, ui: &mut egui::Ui) {
         let mut c = self.conf.clone();
         ui.horizontal(|ui| {
-            ui.label("Picture quality, at most");
+            ui.label("Highest video quality");
             egui::ComboBox::from_id_salt("quality").selected_text(format!("{}p", c.quality)).show_ui(ui, |ui| {
                 for q in [360, 480, 720, 1080, 1440, 2160] {
                     ui.selectable_value(&mut c.quality, q, format!("{q}p"));
@@ -1289,30 +1302,34 @@ impl App {
             });
         });
         ui.horizontal(|ui| {
-            ui.label("Videos per channel in the feed");
+            ui.label("Videos to load from each channel");
             ui.add(egui::Slider::new(&mut c.per_channel, PER_CHANNEL));
         });
         if c != self.conf {
             self.conf = c;
             self.save_conf(&Conf::path());
         }
-        self.section(ui, "Your subscriptions elsewhere");
-        if ui.button("Export for NewPipe").on_hover_text("Writes apollo-subscriptions.json into Downloads: NewPipe imports it").clicked() {
+        self.section(ui, "Export subscriptions");
+        if ui
+            .button("Export for NewPipe")
+            .on_hover_text("Saves the file apollo-subscriptions.json in Downloads. You can import it in NewPipe.")
+            .clicked()
+        {
             let p = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Downloads").join("apollo-subscriptions.json");
             self.note = match std::fs::write(&p, import::to_newpipe(&self.lib.subscriptions)) {
-                Ok(()) => format!("Written: {}", p.display()),
-                Err(e) => format!("{}: {e}", p.display()),
+                Ok(()) => format!("Exported your subscriptions to {}", p.display()),
+                Err(e) => format!("Couldn't export your subscriptions to {}: {}", p.display(), library::why(&e)),
             };
         }
         self.section(ui, "History");
-        if ui.button("Clear the watch history").clicked() {
+        if ui.button("Clear watch history").clicked() {
             self.lib.clear_history();
             self.save_library();
-            self.note = "History cleared".into();
+            self.note = "Watch history cleared".into();
         }
         self.status_line(ui);
         self.section(ui, "About");
-        ui.label(RichText::new("Videos come through yt-dlp; nothing about you leaves this computer except what YouTube sees of any viewer. Your subscriptions, history and saved videos are kept in ~/.local/share/yggdrasil/apollo.").color(self.pal.dim));
+        ui.label(RichText::new("Videos come from YouTube through yt-dlp, without an account. As with any viewer, YouTube sees your IP address, your searches, and the videos and channels you load. Nothing else about you leaves your computer. Your subscriptions, history, and saved videos are kept in ~/.local/share/yggdrasil/apollo.").color(self.pal.dim));
     }
 }
 
@@ -1473,7 +1490,7 @@ impl eframe::App for App {
                         Page::Channel(id) => self.page_channel(ui, &ctx, &id),
                         Page::Saved => {
                             let l = self.lib.saved.clone();
-                            self.page_list(ui, &ctx, l, "Videos you save (on a video's page) are kept here.");
+                            self.page_list(ui, &ctx, l, "Videos you save show up here. To save one, open it and choose Save.");
                         }
                         Page::History => {
                             let l: Vec<Video> = self.lib.history.iter().map(|w| w.video.clone()).take(120).collect();
@@ -1554,6 +1571,7 @@ mod tests {
         assert_eq!(video_id_in("https://www.youtube.com/shorts/3lJ5oT_JviI").as_deref(), Some("3lJ5oT_JviI"));
         assert_eq!(video_id_in("https://www.youtube.com/watch?v=short"), None);
         assert_eq!(video_id_in("--exec=x"), None);
+        assert_eq!([1, 2].map(channels_text), ["1 channel", "2 channels"]);
     }
 
     #[test]
@@ -1621,14 +1639,14 @@ mod tests {
         };
         texts(&mut app);
         let said = texts(&mut app);
-        assert!(said.contains("Your watch history could not be read: the file is damaged."), "{said}");
-        assert!(!said.contains("could not be saved"), "{said}");
+        assert!(said.contains("Couldn't read your watch history because the file is damaged."), "{said}");
+        assert!(!said.contains("Couldn't save"), "{said}");
         // a folder has the name of the list's file, so the save fails
         std::fs::create_dir(dir.join("subscriptions.json")).unwrap();
         app.lib.subscribe(Channel { id: "UC1".into(), name: "Made up".into(), ..Default::default() });
         app.save_library();
         let started = std::time::Instant::now();
-        while !texts(&mut app).contains("Your subscriptions could not be saved: ") {
+        while !texts(&mut app).contains("Couldn't save your subscriptions: ") {
             assert!(started.elapsed().as_secs() < 20, "{}", texts(&mut app));
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
@@ -1749,6 +1767,51 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A chapter that was chosen is not where the video stopped the last time, and the note does not say so.
+    #[test]
+    fn only_a_video_that_goes_on_says_so() {
+        let dir = folder("beginning");
+        let mut w = Window::open(&dir, Conf::default());
+        let v = Video { id: "example0001".into(), duration: Some(600), ..Default::default() };
+        assert_eq!(w.0.beginning(&v, None), (None, ""));
+        w.0.lib.watched(v.clone(), Some(90));
+        assert_eq!(w.0.beginning(&v, None), (Some(90.0), "Continuing where you left off"));
+        assert_eq!(w.0.beginning(&v, Some(300.0)), (Some(300.0), ""));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// In the smallest window, with nothing in the library yet, every text on every page ends where it can still be seen.
+    #[test]
+    fn the_texts_fit_the_smallest_window() {
+        fn walk(s: &egui::Shape, clip: Rect, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
+                egui::Shape::Text(t) if t.pos.x + t.galley.size().x > clip.right() + 1.0 => out.push(t.galley.text().into()),
+                _ => {}
+            }
+        }
+        let dir = folder("fits");
+        let Window(mut app, ctx) = Window::open(&dir, Conf::default());
+        for installed in [true, false] {
+            app.ytdlp_ok = installed;
+            for page in [Page::Home, Page::Subscriptions, Page::Saved, Page::History, Page::Downloads, Page::Settings] {
+                app.page = page.clone();
+                let mut cut = vec![];
+                for _ in 0..3 {
+                    let screen_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(760.0, 480.0)));
+                    let mut out = ctx.run_ui(egui::RawInput { screen_rect, ..Default::default() }, |ui| {
+                        eframe::App::ui(&mut app, ui, &mut eframe::Frame::_new_kittest());
+                    });
+                    out.textures_delta.clear();
+                    cut.clear();
+                    out.shapes.iter().for_each(|s| walk(&s.shape, s.clip_rect, &mut cut));
+                }
+                assert_eq!(cut, [""; 0], "{page:?}");
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     /// Closing the window writes what no click has saved (new facts from a channel's page), joined with what another Apollo saved.
     #[test]
     fn closing_saves_the_rest() {
@@ -1793,7 +1856,7 @@ mod tests {
         a.conf.quality = 360;
         a.save_conf(&p);
         assert_eq!((read(), a.conf.quality), (text(1440, 5, "/data/w"), 360));
-        assert!(a.note.starts_with("The settings could not be saved: "), "{}", a.note);
+        assert!(a.note.starts_with("Couldn't save the settings: "), "{}", a.note);
         std::fs::remove_dir(&tmp).unwrap();
         a.conf.per_channel = 12;
         a.save_conf(&p);
@@ -1804,7 +1867,7 @@ mod tests {
         a.conf.quality = 480;
         if std::fs::read(&p).is_err() {
             a.save_conf(&p);
-            assert_eq!(a.note, "The settings could not be saved: Permission denied");
+            assert_eq!(a.note, "Couldn't save the settings: Permission denied");
         }
         allow(0o600);
         assert_eq!(read(), text(360, 12, "/data/w"));

@@ -128,10 +128,10 @@ pub struct Details {
     pub streams: Streams,
 }
 
-/// "12:05", "1:02:33", "LIVE".
+/// "12:05", "1:02:33", "Live".
 pub fn duration_text(v: &Video) -> String {
     if v.live {
-        return "LIVE".into();
+        return "Live".into();
     }
     match v.duration {
         Some(s) if s >= 3600 => format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60),
@@ -185,7 +185,7 @@ mod tests {
         v.duration = Some(3753);
         assert_eq!(duration_text(&v), "1:02:33");
         v.live = true;
-        assert_eq!(duration_text(&v), "LIVE");
+        assert_eq!(duration_text(&v), "Live");
         assert_eq!(count_text(756_582), "756K");
         assert_eq!(count_text(4_300_000), "4.3M");
         assert_eq!(count_text(2_000_000), "2M");

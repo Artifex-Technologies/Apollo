@@ -31,7 +31,7 @@ const NEW: Name = Name { id: "apollo", title: "Apollo" };
 const OLD: [Name; 2] = [Name { id: "ratatoskr", title: "Ratatoskr" }, Name { id: "huginn", title: "Huginn" }];
 
 /// What `apollo --migrate` says when nothing was left under an old name.
-pub const NOTHING: &str = "nothing to move from Ratatoskr or Huginn";
+pub const NOTHING: &str = "There's nothing to move from Ratatoskr or Huginn.";
 
 /// The folders the move works in (the real ones, or a test's).
 pub struct Places {
@@ -72,7 +72,7 @@ fn library(from: &Path, to: &Path, said: &mut Vec<String>) {
     let lock = if from.is_dir() && to.is_dir() { apollo_core::library::lock(to) } else { Ok(None) };
     match lock {
         Ok(_held) => move_path(from, to, said),
-        Err(busy) => said.push(format!("could not move {} to {}: {busy} (left where it is)", from.display(), to.display())),
+        Err(busy) => said.push(format!("couldn't move {} to {}: {busy} (it stays where it is)", from.display(), to.display())),
     }
 }
 
@@ -86,7 +86,7 @@ fn move_path(from: &Path, to: &Path, said: &mut Vec<String>) {
             }
             match std::fs::rename(from, to) {
                 Ok(()) => said.push(format!("moved {} to {}", from.display(), to.display())),
-                Err(e) => said.push(format!("could not move {} to {}: {e} (left where it is)", from.display(), to.display())),
+                Err(e) => said.push(format!("couldn't move {} to {}: {e} (it stays where it is)", from.display(), to.display())),
             }
         }
         Ok(there) if meta.is_dir() && there.is_dir() => {
@@ -136,8 +136,8 @@ fn downloads(p: &Places, conf: &Path, said: &mut Vec<String>) {
     let out = out.join("\n");
     if !text.is_empty() && out != text {
         match std::fs::write(conf, &out) {
-            Ok(()) => said.push(format!("settings ({}) now name the new folders", conf.display())),
-            Err(e) => said.push(format!("could not update {}: {e}", conf.display())),
+            Ok(()) => said.push(format!("updated the settings ({}) to the new name", conf.display())),
+            Err(e) => said.push(format!("couldn't update {}: {e}", conf.display())),
         }
     }
 }
@@ -169,8 +169,8 @@ fn dock(list: &Path, said: &mut Vec<String>) {
     }
     let out = lines.join("\n") + if text.ends_with('\n') { "\n" } else { "" };
     match std::fs::write(list, out) {
-        Ok(()) => said.push(format!("the dock's pin ({}) now opens {}", list.display(), NEW.title)),
-        Err(e) => said.push(format!("could not update {}: {e}", list.display())),
+        Ok(()) => said.push(format!("updated the pinned app in the dock ({}) to {}", list.display(), NEW.title)),
+        Err(e) => said.push(format!("couldn't update {}: {e}", list.display())),
     }
 }
 

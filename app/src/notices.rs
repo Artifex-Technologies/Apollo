@@ -49,25 +49,24 @@ impl Notices {
 
     fn text(&self, t: &Trouble) -> String {
         let name = |list: &List| match list {
-            List::Subscriptions => "Your subscriptions",
-            List::History => "Your watch history",
-            List::Saved => "Your saved videos",
-            List::Feed => "The feed",
+            List::Subscriptions => "your subscriptions",
+            List::History => "your watch history",
+            List::Saved => "your list of saved videos",
+            List::Feed => "the list of new videos",
         };
         let dir = self.dir.display();
         match t {
             Trouble::Kept(list, file) => {
-                let now =
-                    if self.kept.contains(t) { "Apollo goes on with the list as this window has it" } else { "the list starts empty" };
-                format!("{} could not be read: the file is damaged. It is kept as {file} in {dir}, and {now}.", name(list))
+                let now = if self.kept.contains(t) { "the list in this window stays as it is" } else { "the list starts empty" };
+                format!("Couldn't read {} because the file is damaged. It was kept as {file} in {dir}, and {now}.", name(list))
             }
             Trouble::Unreadable(list, why) => format!(
-                "{} could not be read: {why}. The file {dir}/{} is left as it is, and changes to this list are not saved until Apollo \
-                 starts again and can read it.",
+                "Couldn't read {}: {why}. The file {dir}/{} stays as it is, and changes to this list aren't saved until you reopen Apollo \
+                 and the file can be read.",
                 name(list),
                 list.file()
             ),
-            Trouble::Unsaved(list, why) => format!("{} could not be saved: {why}. Apollo tries again at the next change.", name(list)),
+            Trouble::Unsaved(list, why) => format!("Couldn't save {}: {why}. It'll try again with your next change.", name(list)),
         }
     }
 
@@ -135,10 +134,10 @@ mod tests {
         assert_eq!(
             n.lines(),
             [
-                "Your subscriptions could not be read: the file is damaged. It is kept as subscriptions.damaged-2026-12-05-170020Z.json \
-                 in /home/example/.local/share/yggdrasil/apollo, and the list starts empty.",
-                "Your watch history could not be read: Permission denied. The file /home/example/.local/share/yggdrasil/apollo/history.json \
-                 is left as it is, and changes to this list are not saved until Apollo starts again and can read it.",
+                "Couldn't read your subscriptions because the file is damaged. It was kept as \
+                 subscriptions.damaged-2026-12-05-170020Z.json in /home/example/.local/share/yggdrasil/apollo, and the list starts empty.",
+                "Couldn't read your watch history: Permission denied. The file /home/example/.local/share/yggdrasil/apollo/history.json \
+                 stays as it is, and changes to this list aren't saved until you reopen Apollo and the file can be read.",
             ]
         );
         assert!(Notices::new(Path::new(DIR), vec![]).lines().is_empty());
@@ -150,7 +149,7 @@ mod tests {
         n.saved(vec![]);
         assert!(n.lines().is_empty());
         let full = || vec![unsaved(List::Saved, "No space left on device")];
-        let said = ["Your saved videos could not be saved: No space left on device. Apollo tries again at the next change."];
+        let said = ["Couldn't save your list of saved videos: No space left on device. It'll try again with your next change."];
         for _click in 0..3 {
             n.saved(full());
             assert_eq!(n.lines(), said);
@@ -179,9 +178,10 @@ mod tests {
             Trouble::Kept(List::Saved, "saved.damaged-2026-12-05-170020Z.json".into()),
             unsaved(List::Saved, "No space left on device"),
         ]);
-        let kept = "Your saved videos could not be read: the file is damaged. It is kept as saved.damaged-2026-12-05-170020Z.json in \
-                    /home/example/.local/share/yggdrasil/apollo, and Apollo goes on with the list as this window has it.";
-        let full = "Your saved videos could not be saved: No space left on device. Apollo tries again at the next change.";
+        let kept = "Couldn't read your list of saved videos because the file is damaged. It was kept as \
+                    saved.damaged-2026-12-05-170020Z.json in /home/example/.local/share/yggdrasil/apollo, and the list in this window \
+                    stays as it is.";
+        let full = "Couldn't save your list of saved videos: No space left on device. It'll try again with your next change.";
         assert_eq!(n.lines(), [kept, full]);
         for _click in 0..2 {
             n.saved(vec![]);

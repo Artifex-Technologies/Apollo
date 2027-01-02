@@ -40,11 +40,11 @@ impl YtDlp {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|_| Error::Missing("yt-dlp is not installed".into()))?;
+            .map_err(|_| Error::Missing("yt-dlp isn't installed".into()))?;
         let start = Instant::now();
         // read the output while waiting, so a big answer does not fill the pipe and stall the program
-        let mut out = child.stdout.take().ok_or_else(|| Error::Failed("no output".into()))?;
-        let mut err = child.stderr.take().ok_or_else(|| Error::Failed("no output".into()))?;
+        let mut out = child.stdout.take().ok_or_else(|| Error::Failed("yt-dlp didn't respond".into()))?;
+        let mut err = child.stderr.take().ok_or_else(|| Error::Failed("yt-dlp didn't respond".into()))?;
         let reader = std::thread::spawn(move || {
             let mut s = Vec::new();
             let _ = std::io::Read::read_to_end(&mut out, &mut s);
@@ -61,7 +61,7 @@ impl YtDlp {
                 Ok(None) if start.elapsed() > self.timeout => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    return Err(Error::Failed("yt-dlp took too long".into()));
+                    return Err(Error::Failed("yt-dlp took too long to respond".into()));
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(50)),
                 Err(e) => return Err(Error::Failed(e.to_string())),
@@ -71,10 +71,10 @@ impl YtDlp {
         let stdout = reader.join().unwrap_or_default();
         let stderr = String::from_utf8_lossy(&err_reader.join().unwrap_or_default()).to_string();
         if !status.success() {
-            let line = stderr.lines().rev().find(|l| l.contains("ERROR")).unwrap_or("yt-dlp failed").trim();
+            let line = stderr.lines().rev().find(|l| l.contains("ERROR")).unwrap_or("yt-dlp stopped with an error").trim();
             return Err(Error::Failed(line.trim_start_matches("ERROR:").trim().chars().take(300).collect()));
         }
-        serde_json::from_slice(&stdout).map_err(|e| Error::Failed(format!("yt-dlp's answer could not be read: {e}")))
+        serde_json::from_slice(&stdout).map_err(|e| Error::Failed(format!("yt-dlp sent a response that can't be read ({e})")))
     }
 }
 
@@ -98,7 +98,7 @@ impl Extractor for YtDlp {
 
     fn channel(&self, id: &str, limit: usize) -> Result<(Channel, Vec<Video>), Error> {
         if !valid_channel_id(id) {
-            return Err(Error::Failed(format!("not a channel id: {id}")));
+            return Err(Error::Failed(format!("{id} isn't a YouTube channel ID")));
         }
         let url = format!("https://www.youtube.com/channel/{id}/videos");
         let end = limit.clamp(1, 100).to_string();
@@ -122,7 +122,7 @@ impl Extractor for YtDlp {
 
     fn details(&self, id: &str, max_height: u32, audio_only: bool) -> Result<Details, Error> {
         if !valid_video_id(id) {
-            return Err(Error::Failed(format!("not a video id: {id}")));
+            return Err(Error::Failed(format!("{id} isn't a YouTube video ID")));
         }
         let url = format!("https://www.youtube.com/watch?v={id}");
         let fmt = if audio_only { "ba[ext=m4a]/ba".to_string() } else { format_for(max_height) };
